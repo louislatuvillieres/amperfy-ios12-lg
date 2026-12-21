@@ -245,6 +245,16 @@ class SubsonicServerApi {
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
     }
     
+    /// One request, parsed by every delegate in order; only the first one reports errors (no duplicate popup)
+    func requestAlbum(parserDelegates: [SsXmlParser], id: String) {
+        guard let urlComp = createAuthenticatedApiUrlComponent(forAction: "getAlbum", id: id),
+              let requestedData = requestData(fromUrlComponent: urlComp)
+        else { return }
+        for (index, parserDelegate) in parserDelegates.enumerated() {
+            parse(data: requestedData, viaXmlParser: parserDelegate, ignoreErrorResponse: index > 0)
+        }
+    }
+    
     func requestSong(parserDelegate: SsXmlParser, id: String) {
         guard let urlComp = createAuthenticatedApiUrlComponent(forAction: "getSong", id: id) else { return }
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
@@ -435,6 +445,10 @@ class SubsonicServerApi {
     
     private func request(fromUrlComponent: URLComponents, viaXmlParser parserDelegate: SsXmlParser, ignoreErrorResponse: Bool = false) {
         guard let requestedData = requestData(fromUrlComponent: fromUrlComponent) else { return }
+        parse(data: requestedData, viaXmlParser: parserDelegate, ignoreErrorResponse: ignoreErrorResponse)
+    }
+    
+    private func parse(data requestedData: Data, viaXmlParser parserDelegate: SsXmlParser, ignoreErrorResponse: Bool) {
         let parser = XMLParser(data: requestedData)
         parser.delegate = parserDelegate
         parser.parse()

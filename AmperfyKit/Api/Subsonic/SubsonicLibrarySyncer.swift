@@ -127,8 +127,10 @@ class SubsonicLibrarySyncer: LibrarySyncer {
     
     func sync(album: Album, library: LibraryStorage) {
         guard isSyncAllowed, let syncWave = library.getLatestSyncWave() else { return }
+        let oldSongs = Set(album.songs)
         let albumParser = SsAlbumParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
-        subsonicServerApi.requestAlbum(parserDelegate: albumParser, id: album.id)
+        let songParser = SsSongParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
+        subsonicServerApi.requestAlbum(parserDelegates: [albumParser, songParser], id: album.id)
         if let error = albumParser.error?.asSubsonicError, !error.isRemoteAvailable {
             os_log("Album <%s> is remote deleted", log: log, type: .info, album.name)
             album.remoteStatus = .deleted
@@ -136,19 +138,14 @@ class SubsonicLibrarySyncer: LibrarySyncer {
                 os_log("Song <%s> is remote deleted", log: log, type: .info, $0.displayString)
                 $0.remoteStatus = .deleted
             }
-        } else {
-            let oldSongs = Set(album.songs)
-            let songParser = SsSongParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
-            subsonicServerApi.requestAlbum(parserDelegate: songParser, id: album.id)
-            if songParser.isValidResponse {
-                let removedSongs = oldSongs.subtracting(songParser.parsedSongs)
-                removedSongs.lazy.compactMap{$0.asSong}.forEach{
-                    os_log("Song <%s> is remote deleted", log: log, type: .info, $0.displayString)
-                    $0.remoteStatus = .deleted
-                    album.managedObject.removeFromSongs($0.managedObject)
-                }
-                album.isSongsMetaDataSynced = true
+        } else if songParser.isValidResponse {
+            let removedSongs = oldSongs.subtracting(songParser.parsedSongs)
+            removedSongs.lazy.compactMap{$0.asSong}.forEach{
+                os_log("Song <%s> is remote deleted", log: log, type: .info, $0.displayString)
+                $0.remoteStatus = .deleted
+                album.managedObject.removeFromSongs($0.managedObject)
             }
+            album.isSongsMetaDataSynced = true
         }
         library.saveContext()
     }
