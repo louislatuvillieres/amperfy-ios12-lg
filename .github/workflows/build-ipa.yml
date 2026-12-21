@@ -23,6 +23,9 @@ jobs:
           cat > ios12.xcconfig <<'EOF'
           IPHONEOS_DEPLOYMENT_TARGET = 12.1
           SWIFT_VERSION = 5.0
+          // Deps like LNPopupController use -Werror; new Xcode warnings must not break them
+          GCC_TREAT_WARNINGS_AS_ERRORS = NO
+          SWIFT_TREAT_WARNINGS_AS_ERRORS = NO
           EOF
 
       - name: Install tools
@@ -35,7 +38,7 @@ jobs:
           key: carthage-${{ runner.os }}-${{ hashFiles('Cartfile.resolved') }}-v1
 
       - name: Carthage bootstrap
-        run: carthage bootstrap --use-xcframeworks --platform iOS --no-use-binaries --cache-builds
+        run: carthage bootstrap --use-xcframeworks --platform iOS --no-use-binaries --cache-builds --log-path carthage.log
 
       - name: Build app
         run: |
@@ -77,5 +80,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-log
-          path: xcodebuild.log
+          path: |
+            xcodebuild.log
+            carthage.log
           if-no-files-found: ignore
