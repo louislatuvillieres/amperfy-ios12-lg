@@ -1,5 +1,7 @@
 import Foundation
 import CoreData
+import Security
+import os.log
 
 public enum ArtworkDownloadSetting: Int, CaseIterable {
     case updateOncePerSession = 0
@@ -180,7 +182,7 @@ public class PersistentStorage {
         get {
             if  let serverUrl = UserDefaults.standard.object(forKey: UserDefaultsKey.ServerUrl.rawValue) as? String,
                 let username = UserDefaults.standard.object(forKey: UserDefaultsKey.Username.rawValue) as? String,
-                let passwordHash = UserDefaults.standard.object(forKey: UserDefaultsKey.Password.rawValue) as? String,
+                let passwordHash = loginPassword,
                 let backendApiRaw = UserDefaults.standard.object(forKey: UserDefaultsKey.BackendApi.rawValue) as? Int,
                 let backendApi = BackenApiType(rawValue: backendApiRaw) {
                     return LoginCredentials(serverUrl: serverUrl, username: username, password: passwordHash, backendApi: backendApi)
@@ -191,14 +193,35 @@ public class PersistentStorage {
             if let newCredentials = newValue {
                 UserDefaults.standard.set(newCredentials.serverUrl, forKey: UserDefaultsKey.ServerUrl.rawValue)
                 UserDefaults.standard.set(newCredentials.username, forKey: UserDefaultsKey.Username.rawValue)
-                UserDefaults.standard.set(newCredentials.password, forKey: UserDefaultsKey.Password.rawValue)
+                storeLoginPassword(newCredentials.password)
                 UserDefaults.standard.set(newCredentials.backendApi.rawValue, forKey: UserDefaultsKey.BackendApi.rawValue)
             } else {
                 UserDefaults.standard.removeObject(forKey: UserDefaultsKey.ServerUrl.rawValue)
                 UserDefaults.standard.removeObject(forKey: UserDefaultsKey.Username.rawValue)
                 UserDefaults.standard.removeObject(forKey: UserDefaultsKey.Password.rawValue)
+                PasswordKeychain.delete()
                 UserDefaults.standard.removeObject(forKey: UserDefaultsKey.BackendApi.rawValue)
             }
+        }
+    }
+    
+    // Keychain first; a password still in UserDefaults (older versions, or Keychain refused) is moved on read
+    private var loginPassword: String? {
+        if let password = PasswordKeychain.read() {
+            return password
+        }
+        guard let password = UserDefaults.standard.object(forKey: UserDefaultsKey.Password.rawValue) as? String else { return nil }
+        storeLoginPassword(password)
+        return password
+    }
+    
+    private func storeLoginPassword(_ password: String) {
+        if PasswordKeychain.save(password) {
+            UserDefaults.standard.removeObject(forKey: UserDefaultsKey.Password.rawValue)
+        } else {
+            // Never lock the user out: keep the old plain storage if the Keychain is unavailable (e.g. missing entitlement)
+            os_log("Keychain unavailable, password kept in UserDefaults", log: OSLog(subsystem: "Amperfy", category: "PersistentStorage"), type: .error)
+            UserDefaults.standard.set(password, forKey: UserDefaultsKey.Password.rawValue)
         }
     }
     
@@ -286,4 +309,39 @@ public class PersistentStorage {
         return persistentContainer.viewContext
     }()
 
+}
+
+private enum PasswordKeychain {
+    private static let baseQuery: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "Amperfy.LoginPassword"
+    ]
+    
+    static func read() -> String? {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data
+        else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    
+    static func save(_ password: String) -> Bool {
+        delete()
+        var query = baseQuery
+        query[kSecValueData as String] = Data(password.utf8)
+        // Readable by background sync after the first unlock; never copied into backups or to another device
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(query as CFDictionary, nil)
+        if status != errSecSuccess {
+            os_log("Keychain save failed: %d", log: OSLog(subsystem: "Amperfy", category: "PersistentStorage"), type: .error, status)
+        }
+        return status == errSecSuccess
+    }
+    
+    static func delete() {
+        SecItemDelete(baseQuery as CFDictionary)
+    }
 }

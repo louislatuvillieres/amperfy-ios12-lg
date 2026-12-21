@@ -66,7 +66,15 @@ jobs:
           find "$APP" -type f \( -perm -u+x -o -name "*.dylib" \) | while read -r f; do
             if file "$f" | grep -q "Mach-O"; then ldid -S "$f"; fi
           done
-          ldid -SAmperfy/Entitlements.plist "$APP/Amperfy"
+          # A fakesigned app needs an explicit keychain group, otherwise every Keychain call fails with -34018
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          cp Amperfy/Entitlements.plist ldid-entitlements.plist
+          /usr/libexec/PlistBuddy \
+            -c "Add :application-identifier string AMPERFY.$BUNDLE_ID" \
+            -c "Add :keychain-access-groups array" \
+            -c "Add :keychain-access-groups:0 string AMPERFY.$BUNDLE_ID" \
+            ldid-entitlements.plist
+          ldid -Sldid-entitlements.plist "$APP/Amperfy"
           zip -qry Amperfy-ios12.ipa Payload
 
       - name: Upload IPA
