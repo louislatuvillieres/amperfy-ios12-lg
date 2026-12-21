@@ -413,8 +413,10 @@ class PlayerView: UIView {
         
         playButton.setTitle(title, for: UIControl.State.normal)
         refreshArtworkScale(animated: true)
-        let barButtonItem = UIBarButtonItem(image: buttonImg, style: .plain, target: self, action: #selector(PlayerView.playButtonPushed))
-        rootView?.popupItem.trailingBarButtonItems = [ barButtonItem ]
+        let playItem = UIBarButtonItem(image: buttonImg, style: .plain, target: self, action: #selector(PlayerView.playButtonPushed))
+        let nextImage = player.playerMode == .podcast ? UIImage.skipForward30 : UIImage.forward
+        let nextItem = UIBarButtonItem(image: nextImage, style: .plain, target: self, action: #selector(PlayerView.nextButtonPushed))
+        rootView?.popupItem.trailingBarButtonItems = [ playItem, nextItem ]
     }
     
     func fetchSongInfoAndUpdateViews() {

@@ -28,6 +28,7 @@ class PopupPlayerSectionHeader: UIView {
         nameLabel.text = name
         nameLabel.isHidden = false
         nameLabel.applyAmperfyStyle()
+        nameLabel.font = UIFont.systemFont(ofSize: 20, weight: .bold)
         rightButton.setTitle("", for: .disabled)
         rightButton.setTitle(buttonTitle, for: .normal)
         self.buttonPressAction = buttonPressAction

@@ -24,17 +24,15 @@ class TabBarVC: UITabBarController {
         self.popupBar.tintColor = UIColor.defaultBlue
         self.popupBar.imageView.layer.cornerRadius = 5
         self.popupBar.progressViewStyle = .bottom
-        self.popupBar.barStyle = .compact
+        // Apple Music style mini player: cover, left-aligned title and artist, play and next buttons
+        self.popupBar.barStyle = .prominent
         self.popupBar.marqueeScrollEnabled = true
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .center
-        paragraph.firstLineHeadIndent = 40.0
         self.popupBar.titleTextAttributes = [
-            NSAttributedString.Key.paragraphStyle: paragraph
+            NSAttributedString.Key.font: UIFont.systemFont(ofSize: 15, weight: .semibold)
         ]
         self.popupBar.subtitleTextAttributes = [
-            NSAttributedString.Key.foregroundColor: UIColor.defaultBlue,
-            NSAttributedString.Key.paragraphStyle: paragraph
+            NSAttributedString.Key.font: UIFont.systemFont(ofSize: 13),
+            NSAttributedString.Key.foregroundColor: UIColor.secondaryLabelColor
         ]
         self.popupContentView.popupCloseButtonStyle = .chevron
         self.popupInteractionStyle = .snap

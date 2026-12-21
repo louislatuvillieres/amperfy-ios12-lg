@@ -15,7 +15,24 @@ class SingleFetchedResultsTableViewController<ResultType>: BasicTableViewControl
     }
     
     override func numberOfSections(in tableView: UITableView) -> Int {
-        return singleFetchController?.numberOfSections ?? 0
+        let sectionCount = singleFetchController?.numberOfSections ?? 0
+        let isEmpty = (0..<sectionCount).allSatisfy { (singleFetchController?.numberOfRows(inSection: $0) ?? 0) == 0 }
+        updateEmptyState(isEmpty: isEmpty)
+        return sectionCount
+    }
+    
+    /// Centered gray message on empty lists; detail screens keep their header instead
+    private func updateEmptyState(isEmpty: Bool) {
+        guard isEmpty, tableView.tableHeaderView == nil else {
+            tableView.backgroundView = nil
+            return
+        }
+        let label = (tableView.backgroundView as? UILabel) ?? UILabel()
+        label.text = (searchController.searchBar.text ?? "").isEmpty ? "Nothing here yet" : "No Results"
+        label.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+        label.textColor = .secondaryLabelColor
+        label.textAlignment = .center
+        tableView.backgroundView = label
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
