@@ -182,12 +182,9 @@ class SubsonicServerApi {
         return isValidCredentials
     }
     
+    // "download" always returns the original file (e.g. FLAC, unplayable on iOS 12); "stream" applies server transcoding
     func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL? {
-        if let podcastEpisode = playable.asPodcastEpisode, let streamId = podcastEpisode.streamId {
-            return createAuthenticatedApiUrlComponent(forAction: "download", id: streamId)?.url
-        } else {
-            return createAuthenticatedApiUrlComponent(forAction: "download", id: playable.id)?.url
-        }
+        return generateUrl(forStreamingPlayable: playable)
     }
     
     func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? {
