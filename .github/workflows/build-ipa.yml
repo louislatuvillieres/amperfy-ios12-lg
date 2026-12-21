@@ -29,7 +29,12 @@ jobs:
           EOF
 
       - name: Install tools
-        run: brew install carthage ldid
+        # Prebuilt ldid: Homebrew builds it from source on Intel runners and its openssl link step fails
+        run: |
+          command -v carthage || brew install carthage
+          curl -fsSL -o /usr/local/bin/ldid "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_$(uname -m)"
+          chmod +x /usr/local/bin/ldid
+          ldid 2>&1 | head -1 || true
 
       - name: Cache Carthage
         uses: actions/cache@v4
