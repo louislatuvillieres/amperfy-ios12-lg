@@ -71,9 +71,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     public lazy var popupDisplaySemaphore = {
         return AmperKit.shared.popupDisplaySemaphore
     }()
-    public lazy var carPlayHandler = {
-        return AmperKit.shared.carPlayHandler
-    }()
     public lazy var intentManager = {
         return AmperKit.shared.intentManager
     }()
@@ -148,7 +145,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         backgroundLibrarySyncer.start()
         scrobbleSyncer.start()
         userStatistics.sessionStarted()
-        carPlayHandler.initialize()
         let initialViewController = TabBarVC.instantiateFromAppStoryboard()
         self.window?.rootViewController = initialViewController
         self.window?.makeKeyAndVisible()        

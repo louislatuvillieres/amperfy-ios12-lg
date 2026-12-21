@@ -23,7 +23,6 @@ struct LibraryDuplicateInfo {
 public class LibraryStorage: PlayableFileCachable {
     
     static let entitiesToDelete = [Genre.typeName, Artist.typeName, Album.typeName, Song.typeName, PlayableFile.typeName, Artwork.typeName, EmbeddedArtwork.typeName, SyncWave.typeName, Playlist.typeName, PlaylistItem.typeName, PlayerData.entityName, LogEntry.typeName, MusicFolder.typeName, Directory.typeName, Podcast.typeName, PodcastEpisode.typeName, Download.typeName, ScrobbleEntry.typeName]
-    static var carPlayMaxElements = 12
 
     private let log = OSLog(subsystem: "Amperfy", category: "LibraryStorage")
     private var context: NSManagedObjectContext
@@ -43,7 +42,6 @@ public class LibraryStorage: PlayableFileCachable {
             }
         }
     }
-    
     
     func resolveAlbumsDuplicates(duplicates: [LibraryDuplicateInfo]) {
         duplicates.forEach {
@@ -681,31 +679,8 @@ public class LibraryStorage: PlayableFileCachable {
         return albums ?? [Album]()
     }
     
-    public func getRecentAlbumsForCarPlay() -> [Album] {
-        let fetchRequest = AlbumMO.identifierSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            getFetchPredicate(albumsDisplayFilter: .recentlyAdded),
-            getFetchPredicate(onlyCachedAlbums: true),
-        ])
-        fetchRequest.fetchLimit = Self.carPlayMaxElements
-        let foundAlbums = try? context.fetch(fetchRequest)
-        let albums = foundAlbums?.compactMap{ Album(managedObject: $0) }
-        return albums ?? [Album]()
-    }
-
     public func getPodcasts() -> [Podcast] {
         let fetchRequest = PodcastMO.identifierSortedFetchRequest
-        let foundPodcasts = try? context.fetch(fetchRequest)
-        let podcasts = foundPodcasts?.compactMap{ Podcast(managedObject: $0) }
-        return podcasts ?? [Podcast]()
-    }
-
-    public func getPodcastsForCarPlay() -> [Podcast] {
-        let fetchRequest = PodcastMO.identifierSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            getFetchPredicate(onlyCachedPodcasts: true),
-        ])
-        fetchRequest.fetchLimit = Self.carPlayMaxElements
         let foundPodcasts = try? context.fetch(fetchRequest)
         let podcasts = foundPodcasts?.compactMap{ Podcast(managedObject: $0) }
         return podcasts ?? [Podcast]()
@@ -770,19 +745,6 @@ public class LibraryStorage: PlayableFileCachable {
         return songs ?? [Song]()
     }
     
-    public func getRecentSongsForCarPlay() -> [Song] {
-        let fetchRequest: NSFetchRequest<SongMO> = SongMO.identifierSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            SongMO.excludeServerDeleteUncachedSongsFetchPredicate,
-            getFetchPredicate(onlyCachedSongs: true),
-            NSPredicate(format: "%K == TRUE", #keyPath(SongMO.isRecentlyAdded))
-        ])
-        fetchRequest.fetchLimit = Self.carPlayMaxElements
-        let foundSongs = try? context.fetch(fetchRequest)
-        let songs = foundSongs?.compactMap{ Song(managedObject: $0) }
-        return songs ?? [Song]()
-    }
-    
     public func getFirstUploadableScrobbleEntry() -> ScrobbleEntry? {
         let fetchRequest = ScrobbleEntryMO.fetchRequest()
         fetchRequest.sortDescriptors = [
@@ -797,26 +759,6 @@ public class LibraryStorage: PlayableFileCachable {
     public func getPlaylists() -> [Playlist] {
         let fetchRequest = PlaylistMO.identifierSortedFetchRequest
         fetchRequest.predicate = PlaylistMO.excludeSystemPlaylistsFetchPredicate
-        let foundPlaylists = try? context.fetch(fetchRequest)
-        let playlists = foundPlaylists?.compactMap{ Playlist(library: self, managedObject: $0) }
-        return playlists ?? [Playlist]()
-    }
-    
-    public func getPlaylistsForCarPlay(sortType: PlaylistSortType) -> [Playlist] {
-        var fetchRequest = PlaylistMO.identifierSortedFetchRequest
-        switch sortType {
-        case .name:
-            fetchRequest = PlaylistMO.identifierSortedFetchRequest
-        case .lastPlayed:
-            fetchRequest = PlaylistMO.lastPlayedDateFetchRequest
-        case .lastChanged:
-            fetchRequest = PlaylistMO.lastChangedDateFetchRequest
-        }
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            PlaylistMO.excludeSystemPlaylistsFetchPredicate,
-            getFetchPredicate(forPlaylistSearchCategory: .cached)
-        ])
-        fetchRequest.fetchLimit = Self.carPlayMaxElements
         let foundPlaylists = try? context.fetch(fetchRequest)
         let playlists = foundPlaylists?.compactMap{ Playlist(library: self, managedObject: $0) }
         return playlists ?? [Playlist]()
