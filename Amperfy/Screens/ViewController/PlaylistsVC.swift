@@ -14,12 +14,7 @@ class PlaylistsVC: SingleFetchedResultsTableViewController<PlaylistMO> {
         
         change(sortType: appDelegate.persistentStorage.settings.playlistsSortSetting)
 
-        var searchTiles: [String]? = nil
-        if appDelegate.backendProxy.selectedApi == .ampache {
-            searchTiles = ["All", "Cached", "User", "Smart"]
-        } else if appDelegate.backendProxy.selectedApi == .subsonic {
-            searchTiles = ["All", "Cached"]
-        }
+        let searchTiles: [String]? = appDelegate.backendProxy.selectedApi == .subsonic ? ["All", "Cached"] : nil
         configureSearchController(placeholder: "Search in \"Playlists\"", scopeButtonTitles: searchTiles)
         tableView.register(nibName: PlaylistTableCell.typeName)
         tableView.rowHeight = PlaylistTableCell.rowHeight

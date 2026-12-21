@@ -57,13 +57,6 @@ extension Genre: PlayableContainable  {
     public var subsubtitle: String? { return nil }
     public func infoDetails(for api: BackenApiType, type: DetailType) -> [String] {
         var infoContent = [String]()
-        if api == .ampache {
-            if artists.count == 1 {
-                infoContent.append("1 Artist")
-            } else if artists.count > 1 {
-                infoContent.append("\(artists.count) Artists")
-            }
-        }
         if albums.count == 1 {
             infoContent.append("1 Album")
         } else if albums.count > 1 {

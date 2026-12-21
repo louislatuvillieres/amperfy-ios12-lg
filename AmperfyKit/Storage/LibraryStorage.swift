@@ -32,20 +32,6 @@ public class LibraryStorage: PlayableFileCachable {
         self.context = context
     }
     
-    func resolveGenresDuplicates(duplicates: [LibraryDuplicateInfo]) {
-        duplicates.forEach {
-            var genreDuplicates = getGenres(id: $0.id)
-            if genreDuplicates.count > 1 {
-                let leadGenre = genreDuplicates.removeFirst()
-                os_log("Duplicated Genre (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadGenre.name)
-                for genre in genreDuplicates {
-                    genre.managedObject.passOwnership(to: leadGenre.managedObject)
-                    context.delete(genre.managedObject)
-                }
-            }
-        }
-    }
-    
     func resolveArtistsDuplicates(duplicates: [LibraryDuplicateInfo]) {
         duplicates.forEach {
             var artistDuplicates = getArtists(id: $0.id)

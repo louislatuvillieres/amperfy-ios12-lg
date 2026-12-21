@@ -1,16 +1,15 @@
 import Foundation
 import os.log
 
+// Raw values are persisted: 1 was Ampache (removed in this fork), never reuse it
 public enum BackenApiType: Int {
     case notDetected = 0
-    case ampache = 1
     case subsonic = 2
     case subsonic_legacy = 3
 
     public var description : String {
         switch self {
         case .notDetected: return "NotDetected"
-        case .ampache: return "Ampache"
         case .subsonic: return "Subsonic"
         case .subsonic_legacy: return "Subsonic (legacy login)"
         }
@@ -19,7 +18,6 @@ public enum BackenApiType: Int {
     public var selectorDescription : String {
         switch self {
         case .notDetected: return "Auto-Detect"
-        case .ampache: return "Ampache"
         case .subsonic: return "Subsonic"
         case .subsonic_legacy: return "Subsonic (legacy login)"
         }
@@ -47,7 +45,7 @@ public class BackendProxy {
     
     private let log = OSLog(subsystem: "Amperfy", category: "BackendProxy")
     private let eventLogger: EventLogger
-    private var activeApiType = BackenApiType.ampache
+    private var activeApiType = BackenApiType.subsonic
     public var selectedApi: BackenApiType {
         get {
             return activeApiType
@@ -61,9 +59,7 @@ public class BackendProxy {
     private var activeApi: BackendApi {
         switch activeApiType {
         case .notDetected:
-            return ampacheApi
-        case .ampache:
-            return ampacheApi
+            return subsonicApi
         case .subsonic:
             return subsonicApi
         case .subsonic_legacy:
@@ -71,9 +67,6 @@ public class BackendProxy {
         }
     }
  
-    private lazy var ampacheApi: BackendApi = {
-        return AmpacheApi(ampacheXmlServerApi: AmpacheXmlServerApi(eventLogger: eventLogger))
-    }()
     private lazy var subsonicApi: BackendApi = {
         let api = SubsonicApi(subsonicServerApi: SubsonicServerApi(eventLogger: eventLogger))
         api.authType = .autoDetect
@@ -91,13 +84,6 @@ public class BackendProxy {
 
     public func login(apiType: BackenApiType, credentials: LoginCredentials) throws -> BackenApiType {
         try checkServerReachablity(credentials: credentials)
-        if apiType == .notDetected || apiType == .ampache {
-            ampacheApi.authenticate(credentials: credentials)
-            if ampacheApi.isAuthenticated() {
-                selectedApi = .ampache
-                return .ampache
-            }
-        }
         if apiType == .notDetected || apiType == .subsonic {
             subsonicApi.authenticate(credentials: credentials)
             if subsonicApi.isAuthenticated() {

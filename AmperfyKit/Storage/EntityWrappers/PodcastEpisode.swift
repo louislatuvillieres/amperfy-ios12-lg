@@ -15,10 +15,6 @@ public enum PodcastEpisodeRemoteStatus: Int {
              <xs:enumeration value="skipped"/>
          </xs:restriction>
      </xs:simpleType>
-
-     Ampache:
-     pending -> mapped to downloading
-     completed
      */
     case undefined = 0
     case new = 1

@@ -42,10 +42,6 @@ class LoginVC: UIViewController {
             self.selectedApiType = .notDetected
             self.updateApiSelectorText()
         }))
-        alert.addAction(UIAlertAction(title: BackenApiType.ampache.selectorDescription, style: .default, handler: { _ in
-            self.selectedApiType = .ampache
-            self.updateApiSelectorText()
-        }))
         alert.addAction(UIAlertAction(title: BackenApiType.subsonic.selectorDescription, style: .default, handler: { _ in
             self.selectedApiType = .subsonic
             self.updateApiSelectorText()

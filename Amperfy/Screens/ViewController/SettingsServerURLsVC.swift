@@ -121,7 +121,7 @@ class SettingsServerURLsVC: UITableViewController {
         let alert = UIAlertController(title: "Add alternative URL", message: "The URL must reach the same server. Otherwise library inconsistencies will occure.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel, handler: nil))
         alert.addTextField(configurationHandler: {urlTextField in
-            urlTextField.placeholder = "https://localhost/ampache"
+            urlTextField.placeholder = "https://localhost"
         })
         alert.addTextField(configurationHandler: {textField in
             textField.text = self.appDelegate.persistentStorage.loginCredentials?.username ?? ""
