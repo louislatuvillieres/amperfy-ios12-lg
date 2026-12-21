@@ -658,6 +658,17 @@ public class LibraryStorage: PlayableFileCachable {
         return albums ?? [Album]()
     }
     
+    /// Albums from the server's "newest" list (at most 20), by name: the server's added date is not stored
+    public func getRecentAlbums() -> [Album] {
+        let fetchRequest = AlbumMO.identifierSortedFetchRequest
+        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            AbstractLibraryEntityMO.excludeRemoteDeleteFetchPredicate,
+            getFetchPredicate(albumsDisplayFilter: .recentlyAdded)
+        ])
+        let foundAlbums = try? context.fetch(fetchRequest)
+        return foundAlbums?.compactMap{ Album(managedObject: $0) } ?? [Album]()
+    }
+    
     public func getAlbums(whichContainsSongsWithArtist artist: Artist) -> [Album] {
         let fetchRequest = AlbumMO.identifierSortedFetchRequest
         fetchRequest.predicate = NSCompoundPredicate(orPredicateWithSubpredicates: [

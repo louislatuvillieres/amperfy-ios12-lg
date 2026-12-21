@@ -6,9 +6,19 @@ public class LibraryEntityImage: RoundedImage {
     var entity: AbstractLibraryEntity?
     var backupImage: UIImage?
 
+    public override init(frame: CGRect) {
+        appDelegate = AmperKit.shared
+        super.init(frame: frame)
+        registerForDownloads()
+    }
+
     required public init?(coder: NSCoder) {
         appDelegate = AmperKit.shared
         super.init(coder: coder)
+        registerForDownloads()
+    }
+    
+    private func registerForDownloads() {
         appDelegate.notificationHandler.register(self, selector: #selector(self.downloadFinishedSuccessful(notification:)), name: .downloadFinishedSuccess, object: appDelegate.artworkDownloadManager)
         appDelegate.notificationHandler.register(self, selector: #selector(self.downloadFinishedSuccessful(notification:)), name: .downloadFinishedSuccess, object: appDelegate.playableDownloadManager)
     }
