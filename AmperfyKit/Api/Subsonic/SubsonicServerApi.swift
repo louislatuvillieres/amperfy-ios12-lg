@@ -351,6 +351,10 @@ class SubsonicServerApi {
             urlComp.addQueryItem(name: "songIdToAdd", value: songId)
         }
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
+        // Subsonic errors are already reported by request(); this catches no answer or a proxy error page (e.g. 414)
+        if !parserDelegate.isValidResponse, parserDelegate.error == nil {
+            eventLogger.error(topic: "Playlist Sync", statusCode: .internalError, message: "Playlist \"\(playlist.name)\" could not be updated on the server. Local and server song order may differ until the next sync.", displayPopup: true)
+        }
     }
     
     func requestPodcasts(parserDelegate: SsXmlParser) {

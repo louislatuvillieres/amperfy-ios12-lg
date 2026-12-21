@@ -307,9 +307,10 @@ class SubsonicLibrarySyncer: LibrarySyncer {
             return
         }
         
-        let songIdsToAdd = songs.compactMap{ $0.id }
-        let updateResponseParser = SsPingParserDelegate()
-        subsonicServerApi.requestPlaylistUpdate(parserDelegate: updateResponseParser, playlist: playlist, songIndicesToRemove: [], songIdsToAdd: songIdsToAdd)
+        // Chunked for the same URL length reason as playlistToUpdateOrder
+        for songIdsChunk in songs.compactMap({ $0.id }).chunked(intoSubarraySize: 50) {
+            guard uploadPlaylistUpdate(playlist: playlist, songIndicesToRemove: [], songIdsToAdd: songIdsChunk) else { return }
+        }
     }
     
     func syncUpload(playlistToDeleteSong playlist: Playlist, index: Int, library: LibraryStorage) {
@@ -322,10 +323,26 @@ class SubsonicLibrarySyncer: LibrarySyncer {
     func syncUpload(playlistToUpdateOrder playlist: Playlist, library: LibraryStorage) {
         guard isSyncAllowed else { return }
         os_log("Upload OrderChange on playlist \"%s\"", log: log, type: .info, playlist.name)
-        let songIndicesToRemove = Array(0...playlist.songCount-1)
-        let songIdsToAdd = playlist.playables.compactMap{ $0.id }
+        // A single call with every song overflows the reverse proxy URL limit (HTTP 414) on big playlists, so send chunks.
+        // Append the new order first, then drop the old entries from the front:
+        // an interrupted upload leaves duplicates on the server, never an emptied playlist.
+        let chunkSize = 50
+        let oldSongCount = playlist.songCount
+        for songIdsChunk in playlist.playables.compactMap({ $0.id }).chunked(intoSubarraySize: chunkSize) {
+            guard uploadPlaylistUpdate(playlist: playlist, songIndicesToRemove: [], songIdsToAdd: songIdsChunk) else { return }
+        }
+        var songsLeftToRemove = oldSongCount
+        while songsLeftToRemove > 0 {
+            let removeCount = min(chunkSize, songsLeftToRemove)
+            guard uploadPlaylistUpdate(playlist: playlist, songIndicesToRemove: Array(0..<removeCount), songIdsToAdd: []) else { return }
+            songsLeftToRemove -= removeCount
+        }
+    }
+    
+    private func uploadPlaylistUpdate(playlist: Playlist, songIndicesToRemove: [Int], songIdsToAdd: [String]) -> Bool {
         let updateResponseParser = SsPingParserDelegate()
         subsonicServerApi.requestPlaylistUpdate(parserDelegate: updateResponseParser, playlist: playlist, songIndicesToRemove: songIndicesToRemove, songIdsToAdd: songIdsToAdd)
+        return updateResponseParser.isValidResponse
     }
     
     func syncUpload(playlistToDelete playlist: Playlist) {
