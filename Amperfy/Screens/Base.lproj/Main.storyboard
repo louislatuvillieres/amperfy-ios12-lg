@@ -449,9 +449,6 @@
                     <navigationBar key="navigationBar" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" largeTitles="YES" id="VnR-3z-lih">
                         <rect key="frame" x="0.0" y="44" width="414" height="96"/>
                         <autoresizingMask key="autoresizingMask"/>
-                        <textAttributes key="largeTitleTextAttributes">
-                            <fontDescription key="fontDescription" type="boldSystem" pointSize="30"/>
-                        </textAttributes>
                     </navigationBar>
                     <nil name="viewControllers"/>
                     <connections>
@@ -1529,7 +1526,7 @@
                             <outlet property="delegate" destination="Qhm-KH-aq7" id="SC1-bM-DQL"/>
                         </connections>
                     </tableView>
-                    <navigationItem key="navigationItem" title="Settings" largeTitleDisplayMode="never" id="Tpb-zW-gf4"/>
+                    <navigationItem key="navigationItem" title="Settings" largeTitleDisplayMode="always" id="Tpb-zW-gf4"/>
                     <connections>
                         <outlet property="buildNumberLabel" destination="OnS-70-qoa" id="T0E-qK-gnn"/>
                         <outlet property="offlineModeSwitch" destination="66x-zF-5Gk" id="AFq-75-8gf"/>

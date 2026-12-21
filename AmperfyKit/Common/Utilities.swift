@@ -209,9 +209,8 @@ extension UIColor {
     
     // 007AFF
     // r:0 g:122 b:255
-    public static var defaultBlue: UIColor {
-        return UIView().tintColor
-    }
+    // App accent, fixed rather than read from UIView().tintColor so a custom window tint can't change it
+    public static let defaultBlue = UIColor(red: 0, green: 122/255, blue: 1, alpha: 1)
     
     public static var gold: UIColor {
         return UIColor(displayP3Red: 241/255, green: 194/255, blue: 66/255, alpha: 1.0)

@@ -129,7 +129,7 @@ extension BasicTableViewController {
 
 class BasicTableViewController: UITableViewController {
     
-    private static let swipeButtonColors: [UIColor] = [.defaultBlue, .systemOrange, .systemGreen, .systemGray]
+    private static let swipeButtonColors: [UIColor] = [.defaultBlue, .systemPurple, .systemGreen, .systemGray]
     
     var appDelegate: AppDelegate!
     let searchController = UISearchController(searchResultsController: nil)
