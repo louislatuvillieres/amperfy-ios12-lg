@@ -45,8 +45,14 @@ class SubsonicArtworkDownloadDelegate: DownloadManagerDelegate {
         }
         let library = LibraryStorage(context: context)
         let artwork = Artwork(managedObject: artworkMO)
+        guard let imageData = WebPImageDecoder.displayableImageData(from: data) else {
+            // Undecodable WebP: keep it retryable instead of marking a blank image as done
+            artwork.status = .FetchError
+            library.saveContext()
+            return
+        }
         artwork.status = .CustomImage
-        artwork.setImage(fromData: data)
+        artwork.setImage(fromData: imageData)
         library.saveContext()
     }
     
