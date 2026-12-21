@@ -125,10 +125,15 @@ class BackendAudioPlayer {
     
     private func insertCachedPlayable(playable: AbstractPlayable) {
         guard let playableData = cacheProxy.getFile(forPlayable: playable)?.data else { return }
+        // Writing the temp file fails when the device storage is full
+        guard let itemUrl = try? playableData.createLocalUrl(fileName: "curPlayItem.mp3") else {
+            clearPlayer()
+            eventLogger.info(topic: "Player Info", statusCode: .playerError, message: "\"\(playable.displayString)\" could not be prepared for playback. The device storage may be full.", displayPopup: true)
+            return
+        }
         os_log(.default, "Play item: %s", playable.displayString)
         playType = .cache
         if playable.isSong { userStatistics.playedSong(isPlayedFromCache: true) }
-        let itemUrl = playableData.createLocalUrl(fileName: "curPlayItem.mp3")
         insert(playable: playable, withUrl: itemUrl)
     }
     

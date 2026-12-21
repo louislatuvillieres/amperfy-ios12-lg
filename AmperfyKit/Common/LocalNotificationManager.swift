@@ -54,7 +54,7 @@ public class LocalNotificationManager {
         let identifier = "podcast-\(podcastEpisode.podcast?.id ?? "0")-episode-\(podcastEpisode.id)"
         do {
             let fileIdentifier = identifier + ".png"
-            let artworkUrl = createLocalUrl(forImage: podcastEpisode.image(setting: persistentStorage.settings.artworkDisplayPreference), fileIdentifier: fileIdentifier)
+            let artworkUrl = try createLocalUrl(forImage: podcastEpisode.image(setting: persistentStorage.settings.artworkDisplayPreference), fileIdentifier: fileIdentifier)
             let attachment = try UNNotificationAttachment(identifier: fileIdentifier, url: artworkUrl, options: nil)
             content.attachments = [attachment]
         } catch {
@@ -92,14 +92,14 @@ public class LocalNotificationManager {
         }
     }
     
-    private func createLocalUrl(forImage image: UIImage, fileIdentifier: String) -> URL {
+    private func createLocalUrl(forImage image: UIImage, fileIdentifier: String) throws -> URL {
         let tempDirectoryURL = NSURL.fileURL(withPath: NSTemporaryDirectory(), isDirectory: true)
         let url = tempDirectoryURL.appendingPathComponent(fileIdentifier)
         var imgData = image.pngData()
         if imgData == nil {
             imgData = UIImage.amperfyMosaicArtwork.pngData()
         }
-        try! imgData!.write(to: url, options: Data.WritingOptions.atomic)
+        try imgData!.write(to: url, options: Data.WritingOptions.atomic)
         return url
     }
     
