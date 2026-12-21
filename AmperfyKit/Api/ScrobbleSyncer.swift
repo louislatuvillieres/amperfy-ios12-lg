@@ -32,13 +32,11 @@ public class ScrobbleSyncer {
     }
     
     func scrobble(playedSong: Song) {
+        // Always queue first: an entry is only marked uploaded once the server handled it
+        os_log("Scrobble cache: %s", log: self.log, type: .info, playedSong.displayString)
+        cacheScrobbleRequest(playedSong: playedSong)
         if self.persistentStorage.settings.isOnlineMode, Reachability.isConnectedToNetwork() {
-            cacheScrobbleRequest(playedSong: playedSong, isUploaded: true)
-            scrobbleToServerAsync(playedSong: playedSong)
-            start() // send cached request to server
-        } else {
-            os_log("Scrobble cache: %s", log: self.log, type: .info, playedSong.displayString)
-            cacheScrobbleRequest(playedSong: playedSong, isUploaded: false)
+            start()
         }
     }
     
@@ -52,14 +50,24 @@ public class ScrobbleSyncer {
                 self.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
                     defer { self.uploadSemaphore.signal() }
                     let library = LibraryStorage(context: context)
-                    let scobbleEntry = library.getFirstUploadableScrobbleEntry()
-                    defer { scobbleEntry?.isUploaded = true; library.saveContext() }
-                    guard let entry = scobbleEntry, let song = entry.playable?.asSong, let date = entry.date else {
+                    guard let entry = library.getFirstUploadableScrobbleEntry() else {
                         self.isRunning = false
                         return
                     }
+                    guard let song = entry.playable?.asSong, let date = entry.date else {
+                        // Can never be sent: drop it so it doesn't block the queue
+                        entry.isUploaded = true
+                        library.saveContext()
+                        return
+                    }
                     let syncer = self.backendApi.createLibrarySyncer()
-                    syncer.scrobble(song: song, date: date)
+                    if syncer.scrobble(song: song, date: date) {
+                        entry.isUploaded = true
+                        library.saveContext()
+                    } else {
+                        // Server unreachable: keep the entry, retried on the next start()
+                        self.isRunning = false
+                    }
                  }
             }
             
@@ -69,21 +77,12 @@ public class ScrobbleSyncer {
         }
     }
     
-    private func scrobbleToServerAsync(playedSong: Song) {
-        persistentStorage.persistentContainer.performBackgroundTask() { (context) in
-            let syncer = self.backendApi.createLibrarySyncer()
-            let songMO = try! context.existingObject(with: playedSong.managedObject.objectID) as! SongMO
-            let song = Song(managedObject: songMO)
-            syncer.scrobble(song: song, date: nil)
-        }
-    }
-    
-    private func cacheScrobbleRequest(playedSong: Song, isUploaded: Bool) {
+    private func cacheScrobbleRequest(playedSong: Song) {
         let library = LibraryStorage(context: persistentStorage.context)
         let scrobbleEntry = library.createScrobbleEntry()
         scrobbleEntry.date = Date()
         scrobbleEntry.playable = playedSong
-        scrobbleEntry.isUploaded = isUploaded
+        scrobbleEntry.isUploaded = false
         library.saveContext()
     }
     

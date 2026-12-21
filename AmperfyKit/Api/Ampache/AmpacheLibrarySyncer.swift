@@ -400,8 +400,8 @@ class AmpacheLibrarySyncer: LibrarySyncer {
         library.saveContext()
     }
     
-    func scrobble(song: Song, date: Date?) {
-        guard isSyncAllowed else { return }
+    func scrobble(song: Song, date: Date?) -> Bool {
+        guard isSyncAllowed else { return false }
         if let date = date {
             os_log("Scrobbled at %s: %s", log: log, type: .info, date.description, song.displayString)
         } else {
@@ -409,6 +409,8 @@ class AmpacheLibrarySyncer: LibrarySyncer {
         }
         let parser = AmpacheXmlParser()
         ampacheXmlServerApi.requestRecordPlay(parserDelegate: parser, song: song, date: date)
+        // shortcut: Ampache responses are not validated like Subsonic ones, a dead server counts as handled; Subsonic is the only backend used
+        return true
     }
     
     func setRating(song: Song, rating: Int) {

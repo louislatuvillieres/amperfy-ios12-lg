@@ -363,8 +363,8 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         library.saveContext()
     }
     
-    func scrobble(song: Song, date: Date?) {
-        guard isSyncAllowed else { return }
+    func scrobble(song: Song, date: Date?) -> Bool {
+        guard isSyncAllowed else { return false }
         if let date = date {
             os_log("Scrobbled at %s: %s", log: log, type: .info, date.description, song.displayString)
         } else {
@@ -372,6 +372,8 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         }
         let parser = SsXmlParser()
         subsonicServerApi.requestRecordSongPlay(parserDelegate: parser, id: song.id, date: date)
+        // A Subsonic error (e.g. song deleted on the server) will never succeed: don't retry it forever
+        return parser.isValidResponse || parser.error != nil
     }
     
     func setRating(song: Song, rating: Int) {

@@ -385,7 +385,8 @@ class SubsonicServerApi {
     func requestRecordSongPlay(parserDelegate: SsXmlParser, id: String, date: Date?) {
         guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "scrobble") else { return }
         if let date = date {
-            urlComp.addQueryItem(name: "date", value: Int(date.timeIntervalSince1970))
+            // Subsonic API: "time", in milliseconds since 1970
+            urlComp.addQueryItem(name: "time", value: Int(date.timeIntervalSince1970 * 1000))
         }
         urlComp.addQueryItem(name: "id", value: id)
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)

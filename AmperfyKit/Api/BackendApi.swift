@@ -50,7 +50,8 @@ public protocol LibrarySyncer {
     func sync(directory: Directory, library: LibraryStorage)
     func requestRandomSongs(playlist: Playlist, count: Int, library: LibraryStorage)
     func requestPodcastEpisodeDelete(podcastEpisode: PodcastEpisode)
-    func scrobble(song: Song, date: Date?)
+    /// True when the server handled the scrobble (accepted or rejected it); false when it must be retried later
+    func scrobble(song: Song, date: Date?) -> Bool
     func setRating(song: Song, rating: Int)
     func setRating(album: Album, rating: Int)
     func setRating(artist: Artist, rating: Int)
