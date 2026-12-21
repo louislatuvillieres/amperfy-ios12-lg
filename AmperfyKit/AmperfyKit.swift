@@ -132,9 +132,6 @@ public class AmperKit {
     public lazy var popupDisplaySemaphore = {
         return DispatchSemaphore(value: 1)
     }()
-    public lazy var intentManager = {
-        return IntentManager(persistentStorage: self.persistentStorage, library: self.library, player: self.player)
-    }()
 
     public func reinit() {
         let playerData = library.getPlayerData()

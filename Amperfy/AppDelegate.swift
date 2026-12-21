@@ -71,9 +71,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     public lazy var popupDisplaySemaphore = {
         return AmperKit.shared.popupDisplaySemaphore
     }()
-    public lazy var intentManager = {
-        return AmperKit.shared.intentManager
-    }()
 
     var isKeepScreenAlive: Bool {
         get { return UIApplication.shared.isIdleTimerDisabled }
@@ -96,11 +93,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         AmperKit.shared.reinit()
     }
     
-    func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
-        os_log("application launch via userActivity: %s", log: self.log, type: .info, userActivity.activityType)
-        return intentManager.handleIncomingIntent(userActivity: userActivity)
-    }
-
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         if let options = launchOptions {
             os_log("application launch with options:", log: self.log, type: .info)
