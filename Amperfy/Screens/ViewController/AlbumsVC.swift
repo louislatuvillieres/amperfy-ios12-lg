@@ -17,23 +17,13 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
         change(sortType: appDelegate.persistentStorage.settings.albumsSortSetting)
         
         configureSearchController(placeholder: "Search in \"Albums\"", scopeButtonTitles: ["All", "Cached"], showSearchBarAtEnter: false)
-        tableView.register(nibName: GenericTableCell.typeName)
-        tableView.rowHeight = GenericTableCell.rowHeight
+        tableView.register(AlbumGridRowCell.self, forCellReuseIdentifier: AlbumGridRowCell.reuseId)
+        tableView.separatorStyle = .none
         
         filterButton = UIBarButtonItem(image: UIImage.filter, style: .plain, target: self, action: #selector(filterButtonPressed))
         sortButton = UIBarButtonItem(image: UIImage.sort, style: .plain, target: self, action: #selector(sortButtonPressed))
         navigationItem.rightBarButtonItems = [filterButton, sortButton]
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
-        
-        containableAtIndexPathCallback = { (indexPath) in
-            return self.fetchedResultsController.getWrappedEntity(at: indexPath)
-        }
-        swipeCallback = { (indexPath, completionHandler) in
-            let album = self.fetchedResultsController.getWrappedEntity(at: indexPath)
-            album.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
-                completionHandler(SwipeActionContext(containable: album))
-            }
-        }
     }
     
     func change(sortType: ElementSortType) {
@@ -56,11 +46,49 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
         filterButton.image = displayFilter == .all ? UIImage.filter : UIImage.filterActive
     }
 
+    // Grid: each table row shows two albums of the same section
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return (super.tableView(tableView, numberOfRowsInSection: section) + 1) / 2
+    }
+    
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell: GenericTableCell = dequeueCell(for: tableView, at: indexPath)
-        let album = fetchedResultsController.getWrappedEntity(at: indexPath)
-        cell.display(container: album, rootView: self)
+        let cell = tableView.dequeueReusableCell(withIdentifier: AlbumGridRowCell.reuseId, for: indexPath) as! AlbumGridRowCell
+        let albumCount = super.tableView(tableView, numberOfRowsInSection: indexPath.section)
+        let leftIndex = indexPath.row * 2
+        let left: Album = fetchedResultsController.getWrappedEntity(at: IndexPath(row: leftIndex, section: indexPath.section))
+        let right: Album? = leftIndex + 1 < albumCount ? fetchedResultsController.getWrappedEntity(at: IndexPath(row: leftIndex + 1, section: indexPath.section)) : nil
+        cell.display(left: left, right: right)
+        cell.onSelect = { [weak self] album in
+            self?.performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album)
+        }
         return cell
+    }
+    
+    override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
+        return AlbumGrid.rowHeight(forWidth: tableView.bounds.width) + AlbumGrid.spacing
+    }
+    
+    // Swipe actions act on one album: a grid row holds two, so album actions stay in the album detail
+    override func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        return nil
+    }
+    
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        return nil
+    }
+    
+    // Fetched results index paths are per album, not per grid row: reload instead of animating row changes
+    override func controllerWillChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+    }
+    
+    override func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange anObject: Any, at indexPath: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?) {
+    }
+    
+    override func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange sectionInfo: NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType) {
+    }
+    
+    override func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+        tableView.reloadData()
     }
     
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
@@ -83,11 +111,6 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
                 return "Not rated"
             }
         }
-    }
-    
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        let album = fetchedResultsController.getWrappedEntity(at: indexPath)
-        performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album)
     }
     
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {

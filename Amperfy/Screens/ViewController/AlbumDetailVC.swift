@@ -7,7 +7,7 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
     var songToScrollTo: Song?
     private var fetchedResultsController: AlbumSongsFetchedResultsController!
     private var optionsButton: UIBarButtonItem!
-    private var detailOperationsView: GenericDetailTableHeader?
+    private let headerView = AlbumDetailHeaderView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -19,18 +19,19 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
         tableView.register(nibName: AlbumSongTableCell.typeName)
         tableView.rowHeight = AlbumSongTableCell.albumSongRowHeight
         
-        tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: GenericDetailTableHeader.frameHeight + LibraryElementDetailTableHeaderView.frameHeight))
-        if let genericDetailTableHeaderView = ViewBuilder<GenericDetailTableHeader>.createFromNib(withinFixedFrame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: GenericDetailTableHeader.frameHeight)) {
-            genericDetailTableHeaderView.prepare(toWorkOn: album, rootView: self)
-            tableView.tableHeaderView?.addSubview(genericDetailTableHeaderView)
-            detailOperationsView = genericDetailTableHeaderView
+        headerView.onPlay = { [weak self] isShuffled in
+            guard let self = self else { return }
+            let playContext = PlayContext(containable: self.album, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
+            isShuffled ? self.appDelegate.player.playShuffled(context: playContext) : self.appDelegate.player.play(context: playContext)
         }
-        if let libraryElementDetailTableHeaderView = ViewBuilder<LibraryElementDetailTableHeaderView>.createFromNib(withinFixedFrame: CGRect(x: 0, y: GenericDetailTableHeader.frameHeight, width: view.bounds.size.width, height: LibraryElementDetailTableHeaderView.frameHeight)) {
-            libraryElementDetailTableHeaderView.prepare(
-                playContextCb: {() in PlayContext(containable: self.album, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])},
-                with: appDelegate.player)
-            tableView.tableHeaderView?.addSubview(libraryElementDetailTableHeaderView)
+        headerView.onArtist = { [weak self] in
+            guard let self = self, let artist = self.album.artist else { return }
+            let artistDetailVC = ArtistDetailVC.instantiateFromAppStoryboard()
+            artistDetailVC.artist = artist
+            self.navigationController?.pushViewController(artistDetailVC, animated: true)
         }
+        headerView.display(album: album)
+        layoutHeader(force: true)
         
         optionsButton = UIBarButtonItem(image: UIImage.ellipsis, style: .plain, target: self, action: #selector(optionsPressed))
         navigationItem.rightBarButtonItem = optionsButton
@@ -48,8 +49,23 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         album.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
-            self.detailOperationsView?.refresh()
+            self.headerView.display(album: self.album)
+            self.layoutHeader(force: true)
         }
+    }
+    
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutHeader(force: false)
+    }
+    
+    /// A table header is laid out by frame: resize it when the width or the title length changes
+    private func layoutHeader(force: Bool) {
+        let width = tableView.bounds.width
+        let size = CGSize(width: width, height: headerView.height(forWidth: width))
+        guard force || headerView.frame.size != size else { return }
+        headerView.frame = CGRect(origin: .zero, size: size)
+        tableView.tableHeaderView = headerView
     }
     
     override func viewDidAppear(_ animated: Bool) {
