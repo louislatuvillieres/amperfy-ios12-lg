@@ -1,0 +1,81 @@
+name: Build IPA (iOS 12, unsigned)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      # Force every target (Carthage frameworks included) to iOS 12
+      XCODE_XCCONFIG_FILE: ${{ github.workspace }}/ios12.xcconfig
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Write iOS 12 xcconfig
+        run: |
+          cat > ios12.xcconfig <<'EOF'
+          IPHONEOS_DEPLOYMENT_TARGET = 12.1
+          SWIFT_VERSION = 5.0
+          EOF
+
+      - name: Install tools
+        run: brew install carthage ldid
+
+      - name: Cache Carthage
+        uses: actions/cache@v4
+        with:
+          path: Carthage
+          key: carthage-${{ runner.os }}-${{ hashFiles('Cartfile.resolved') }}-v1
+
+      - name: Carthage bootstrap
+        run: carthage bootstrap --use-xcframeworks --platform iOS --no-use-binaries --cache-builds
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Amperfy.xcodeproj \
+            -scheme Amperfy \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET=12.1 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tee xcodebuild.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/Amperfy.app
+
+      - name: Fakesign and package
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Amperfy.app Payload/
+          APP=Payload/Amperfy.app
+          # Pseudo-sign every Mach-O so AppSync Unified accepts the app
+          find "$APP" -type f \( -perm -u+x -o -name "*.dylib" \) | while read -r f; do
+            if file "$f" | grep -q "Mach-O"; then ldid -S "$f"; fi
+          done
+          ldid -SAmperfy/Entitlements.plist "$APP/Amperfy"
+          zip -qry Amperfy-ios12.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Amperfy-ios12
+          path: Amperfy-ios12.ipa
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
