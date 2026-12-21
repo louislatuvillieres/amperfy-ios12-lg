@@ -1,6 +1,26 @@
 import Foundation
 import CoreData
 
+public class LibraryChangeDates: Comparable {
+
+    var dateOfLastUpdate = Date()
+    var dateOfLastAdd = Date()
+    var dateOfLastClean = Date()
+    
+    public static func < (lhs: LibraryChangeDates, rhs: LibraryChangeDates) -> Bool {
+        switch lhs.dateOfLastAdd.compare(rhs.dateOfLastAdd) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return true
+        }
+    }
+    
+    public static func == (lhs: LibraryChangeDates, rhs: LibraryChangeDates) -> Bool {
+        return ((lhs.dateOfLastUpdate == rhs.dateOfLastUpdate) && (lhs.dateOfLastAdd == rhs.dateOfLastAdd) && (lhs.dateOfLastClean == rhs.dateOfLastClean))
+    }
+    
+}
+
 public enum SyncState: Int {
     case Artists
     case Albums
