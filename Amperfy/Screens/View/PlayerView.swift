@@ -72,6 +72,15 @@ class PlayerView: UIView {
     func prepare(toWorkOnRootView: PopupPlayerVC? ) {
         self.rootView = toWorkOnRootView
         ratingPlaceholderView.backgroundColor = .clear
+        artworkImage.contentMode = .scaleAspectFill
+        artworkContainerView.clipsToBounds = false
+        artworkContainerView.layer.shadowColor = UIColor.black.cgColor
+        artworkContainerView.layer.shadowOpacity = 0.25
+        artworkContainerView.layer.shadowRadius = 16
+        artworkContainerView.layer.shadowOffset = CGSize(width: 0, height: 8)
+        artistNameLargeLabel.textColor = .defaultBlue
+        timeSlider.minimumTrackTintColor = UIColor(white: 0.35, alpha: 1)
+        timeSlider.maximumTrackTintColor = UIColor(white: 0.8, alpha: 1)
         fetchSongInfoAndUpdateViews()
         refreshPlayer()
     }
@@ -212,6 +221,27 @@ class PlayerView: UIView {
         } else {
             renderAnimationSwitchToLarge(animationDuration: animationDuration)
         }
+        refreshArtworkScale(animated: animationDuration > 0)
+    }
+    
+    /// Apple Music style: the large cover shrinks a little while paused
+    private func refreshArtworkScale(animated: Bool) {
+        let isLarge = displayStyle == .large
+        artworkImage.layer.cornerRadius = isLarge ? 12 : 6
+        let transform = (isLarge && !player.isPlaying) ? CGAffineTransform(scaleX: 0.86, y: 0.86) : .identity
+        guard artworkContainerView.transform != transform else { return }
+        let apply = { self.artworkContainerView.transform = transform }
+        if animated {
+            UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.7, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: apply)
+        } else {
+            apply()
+        }
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // Shadow follows the cover; bounds ignore the pause transform
+        artworkContainerView.layer.shadowPath = UIBezierPath(roundedRect: artworkContainerView.bounds, cornerRadius: displayStyle == .large ? 12 : 6).cgPath
     }
     
     private func renderAnimationSwitchToCompact(animationDuration: TimeInterval = defaultAnimationDuration) {
@@ -382,6 +412,7 @@ class PlayerView: UIView {
         }
         
         playButton.setTitle(title, for: UIControl.State.normal)
+        refreshArtworkScale(animated: true)
         let barButtonItem = UIBarButtonItem(image: buttonImg, style: .plain, target: self, action: #selector(PlayerView.playButtonPushed))
         rootView?.popupItem.trailingBarButtonItems = [ barButtonItem ]
     }
@@ -410,7 +441,6 @@ class PlayerView: UIView {
             artistNameLargeLabel.text = playableInfo.creatorName
             rootView?.popupItem.title = playableInfo.title
             rootView?.popupItem.subtitle = playableInfo.creatorName
-            rootView?.changeBackgroundGradient(forPlayable: playableInfo)
             lastDisplayedPlayable = playableInfo
         } else {
             switch player.playerMode {
@@ -441,6 +471,7 @@ class PlayerView: UIView {
     func refreshArtwork() {
         if let playableInfo = player.currentlyPlaying {
             artworkImage.display(entity: playableInfo)
+            rootView?.changeBackground(forPlayable: playableInfo)
             rootView?.popupItem.image = playableInfo.image(setting: appDelegate.persistentStorage.settings.artworkDisplayPreference)
         } else {
             switch player.playerMode {

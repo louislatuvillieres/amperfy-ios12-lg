@@ -12,8 +12,9 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     var player: PlayerFacade!
     var playerView: PlayerView?
     var hostingTabBarVC: TabBarVC?
-    var backgroundColorGradient: PopupAnimatedGradientLayer?
-    let backgroundGradientDelayTime: UInt32 = 2
+    // Arpeggi-style background: the current cover, blurred to near white
+    private let backgroundArtworkView = UIImageView()
+    private let backgroundBlurView = UIVisualEffectView(effect: UIBlurEffect(style: .extraLight))
     var sectionViews = [PopupPlayerSectionHeader]()
     var nextViewSizeDueToDeviceRotation: CGSize?
     
@@ -32,8 +33,14 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
         appDelegate = (UIApplication.shared.delegate as! AppDelegate)
         player = appDelegate.player
         player.addNotifier(notifier: self)
-        backgroundColorGradient = PopupAnimatedGradientLayer(view: view)
-        backgroundColorGradient?.changeBackground(withStyleAndRandomColor: self.traitCollection.userInterfaceStyle)
+        view.backgroundColor = .white
+        backgroundArtworkView.contentMode = .scaleAspectFill
+        backgroundArtworkView.clipsToBounds = true
+        [backgroundBlurView, backgroundArtworkView].forEach {
+            $0.frame = view.bounds
+            $0.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.insertSubview($0, at: 0)
+        }
         
         if let createdPlayerView = ViewBuilder<PlayerView>.createFromNib(withinFixedFrame: CGRect(x: 0, y: 0, width: playerPlaceholderView.bounds.size.width, height: playerPlaceholderView.bounds.size.height)) {
             playerView = createdPlayerView
@@ -69,7 +76,6 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         nextViewSizeDueToDeviceRotation = size
-        backgroundColorGradient?.gradientLayer.adjustTo(size: size)
         playerView?.renderAnimation(animationDuration: TimeInterval(0.0))
     }
     
@@ -89,35 +95,13 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
         return playerIndex
     }
     
-    func changeBackgroundGradient(forPlayable playable: AbstractPlayable) {
-        var customColor: UIColor?
-        let defaultArtwork = playable.defaultImage
+    func changeBackground(forPlayable playable: AbstractPlayable) {
         let artwork = playable.image(setting: appDelegate.persistentStorage.settings.artworkDisplayPreference)
-
-        guard let playerView = playerView else { return }
-        if playerView.lastDisplayedPlayable != playable {
-            DispatchQueue.global().async {
-                if artwork != defaultArtwork {
-                    customColor = artwork.averageColor()
-                }
-                sleep(self.backgroundGradientDelayTime)
-                DispatchQueue.main.async {
-                    if playerView.lastDisplayedPlayable == playable {
-                        if let customColor = customColor {
-                            self.backgroundColorGradient?.changeBackground(style: self.traitCollection.userInterfaceStyle, customColor: customColor)
-                        } else {
-                            self.backgroundColorGradient?.changeBackground(withStyleAndRandomColor: self.traitCollection.userInterfaceStyle)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
-    // handle dark/light mode change
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        super.traitCollectionDidChange(previousTraitCollection)
-        backgroundColorGradient?.applyStyleChange(traitCollection.userInterfaceStyle, isAnimated: false)
+        let image: UIImage? = artwork == playable.defaultImage ? nil : artwork
+        guard backgroundArtworkView.image != image else { return }
+        UIView.transition(with: backgroundArtworkView, duration: 0.5, options: .transitionCrossDissolve, animations: {
+            self.backgroundArtworkView.image = image
+        })
     }
     
     func scrollToNextPlayingRow() {
