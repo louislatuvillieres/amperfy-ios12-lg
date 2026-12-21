@@ -140,13 +140,15 @@ class SubsonicLibrarySyncer: LibrarySyncer {
             let oldSongs = Set(album.songs)
             let songParser = SsSongParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
             subsonicServerApi.requestAlbum(parserDelegate: songParser, id: album.id)
-            let removedSongs = oldSongs.subtracting(songParser.parsedSongs)
-            removedSongs.lazy.compactMap{$0.asSong}.forEach{
-                os_log("Song <%s> is remote deleted", log: log, type: .info, $0.displayString)
-                $0.remoteStatus = .deleted
-                album.managedObject.removeFromSongs($0.managedObject)
+            if songParser.isValidResponse {
+                let removedSongs = oldSongs.subtracting(songParser.parsedSongs)
+                removedSongs.lazy.compactMap{$0.asSong}.forEach{
+                    os_log("Song <%s> is remote deleted", log: log, type: .info, $0.displayString)
+                    $0.remoteStatus = .deleted
+                    album.managedObject.removeFromSongs($0.managedObject)
+                }
+                album.isSongsMetaDataSynced = true
             }
-            album.isSongsMetaDataSynced = true
         }
         library.saveContext()
     }
@@ -166,18 +168,26 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         let albumDelegate = SsAlbumParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
         subsonicServerApi.requestLatestAlbums(parserDelegate: albumDelegate)
         library.saveContext()
+        guard albumDelegate.isValidResponse else { return }
         os_log("Sync songs of newest albums", log: log, type: .info)
-        
+
         var recentlyAddedSongs: Set<Song> = Set()
+        var areAllAlbumsSynced = true
         for album in albumDelegate.parsedAlbums {
             let songParser = SsSongParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
             subsonicServerApi.requestAlbum(parserDelegate: songParser, id: album.id)
+            guard songParser.isValidResponse else {
+                areAllAlbumsSynced = false
+                continue
+            }
             album.isSongsMetaDataSynced = true
             recentlyAddedSongs = recentlyAddedSongs.union(Set(songParser.parsedSongs))
         }
         os_log("%i newest Albums synced", log: log, type: .info, albumDelegate.parsedAlbums.count)
-        let notRecentSongsAnymore = oldRecentSongs.subtracting(recentlyAddedSongs)
-        notRecentSongsAnymore.forEach { $0.isRecentlyAdded = false }
+        if areAllAlbumsSynced {
+            let notRecentSongsAnymore = oldRecentSongs.subtracting(recentlyAddedSongs)
+            notRecentSongsAnymore.forEach { $0.isRecentlyAdded = false }
+        }
         recentlyAddedSongs.forEach { $0.isRecentlyAdded = true }
         library.saveContext()
     }
@@ -196,6 +206,8 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         let artistXmlParser = XMLParser(data: favoritesData)
         artistXmlParser.delegate = artistParser
         artistXmlParser.parse()
+        // Albums and songs are parsed from the same data, so one check covers all three
+        guard artistParser.isValidResponse else { return }
         let notFavoriteArtistsAnymore = oldFavoriteArtists.subtracting(artistParser.parsedArtists)
         notFavoriteArtistsAnymore.forEach { $0.isFavorite = false }
 
@@ -330,7 +342,8 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         let podcastParser = SsPodcastParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
         subsonicServerApi.requestPodcasts(parserDelegate: podcastParser)
         library.saveContext()
-        
+        guard podcastParser.isValidResponse else { return }
+
         let deletedPodcasts = oldPodcasts.subtracting(podcastParser.parsedPodcasts)
         deletedPodcasts.forEach { $0.remoteStatus = .deleted }
         library.saveContext()
@@ -343,7 +356,8 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         let podcastEpisodeParser = SsPodcastEpisodeParserDelegate(podcast: podcast, library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
         subsonicServerApi.requestPodcastEpisodes(parserDelegate: podcastEpisodeParser, id: podcast.id)
         library.saveContext()
-        
+        guard podcastEpisodeParser.isValidResponse else { return }
+
         let deletedEpisodes = oldEpisodes.subtracting(podcastEpisodeParser.parsedEpisodes)
         deletedEpisodes.forEach { $0.podcastStatus = .deleted }
         library.saveContext()

@@ -3,17 +3,30 @@ import Foundation
 class SsXmlParser: GenericXmlParser {
     
     var error: ResponseError?
+    // False for no data, HTML proxy error pages and truncated bodies: never delete local data based on such a response
+    private(set) var isValidResponse = false
+    private var isResponseStatusOk = false
 
     override func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String]) {
         super.parser(parser, didStartElement: elementName, namespaceURI: namespaceURI, qualifiedName: qName, attributes: attributeDict)
-        
+
+        if elementName == "subsonic-response" {
+            isResponseStatusOk = attributeDict["status"] == "ok"
+        }
         if(elementName == "error") {
             let statusCode = Int(attributeDict["code"] ?? "0") ?? 0
             let message = attributeDict["message"] ?? ""
             error = ResponseError(statusCode: statusCode, message: message)
         }
     }
-    
+
+    override func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+        if elementName == "subsonic-response" {
+            isValidResponse = isResponseStatusOk && error == nil
+        }
+        super.parser(parser, didEndElement: elementName, namespaceURI: namespaceURI, qualifiedName: qName)
+    }
+
 }
 
 class SsNotifiableXmlParser: SsXmlParser {

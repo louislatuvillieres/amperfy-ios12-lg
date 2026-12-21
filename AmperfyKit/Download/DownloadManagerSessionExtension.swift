@@ -17,18 +17,24 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
         
         var downloadError: DownloadError?
         var downloadedData: Data?
-        do {
-            let data = try Data(contentsOf: location)
-            if data.count > 0 {
-                downloadedData = data
-            } else {
-                downloadError = .emptyFile
-            }
-        } catch let error {
+        // A proxy error page (e.g. Nginx 502) has a body too: it must not be stored as the file
+        if let statusCode = (downloadTask.response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(statusCode) {
             downloadError = .fetchFailed
-            os_log("Could not get downloaded file from disk: %s", log: self.log, type: .error, error.localizedDescription)
+            os_log("Download failed with HTTP status code: %d", log: self.log, type: .error, statusCode)
+        } else {
+            do {
+                let data = try Data(contentsOf: location)
+                if data.count > 0 {
+                    downloadedData = data
+                } else {
+                    downloadError = .emptyFile
+                }
+            } catch let error {
+                downloadError = .fetchFailed
+                os_log("Could not get downloaded file from disk: %s", log: self.log, type: .error, error.localizedDescription)
+            }
         }
-        
+
         self.persistentStorage.context.performAndWait {
             let library = LibraryStorage(context: self.persistentStorage.context)
             guard let download = library.getDownload(url: requestUrl) else { return }

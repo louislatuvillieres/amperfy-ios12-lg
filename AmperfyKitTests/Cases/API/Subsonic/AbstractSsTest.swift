@@ -44,6 +44,21 @@ class AbstractSsParserTest: XCTestCase {
         guard let error = parserDelegate.error else { XCTFail(); return }
         XCTAssertEqual(error.statusCode, 40)
         XCTAssertEqual(error.message, "Wrong username or password")
+        XCTAssertFalse(parserDelegate.isValidResponse)
+    }
+
+    // An HTML page from a reverse proxy (server down) must never count as a valid answer, or sync deletes local data
+    func testProxyErrorPageIsNotValidResponse() {
+        guard let parserDelegate = ssParserDelegate else {
+            if Self.typeName != "AbstractSsParserTest" { XCTFail() }
+            return
+        }
+        let html = "<html><head><title>502 Bad Gateway</title></head><body><center><h1>502 Bad Gateway</h1></center></body></html>"
+        let parser = XMLParser(data: html.data(using: .utf8)!)
+        parser.delegate = parserDelegate
+        parser.parse()
+        XCTAssertNil(parserDelegate.error)
+        XCTAssertFalse(parserDelegate.isValidResponse)
     }
 
     func testParsing() {
@@ -55,6 +70,7 @@ class AbstractSsParserTest: XCTestCase {
         parser.delegate = parserDelegate
         parser.parse()
         XCTAssertNil(parserDelegate.error)
+        XCTAssertTrue(parserDelegate.isValidResponse)
         checkCorrectParsing()
     }
     
