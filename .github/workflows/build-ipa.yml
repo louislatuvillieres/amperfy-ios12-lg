@@ -35,7 +35,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Carthage
-          key: carthage-${{ runner.os }}-${{ hashFiles('Cartfile.resolved') }}-v1
+          # The workflow writes the xcconfig the frameworks are built with: changing it must rebuild them
+          key: carthage-${{ runner.os }}-${{ hashFiles('Cartfile.resolved', '.github/workflows/build-ipa.yml') }}-v1
 
       - name: Carthage bootstrap
         run: carthage bootstrap --use-xcframeworks --platform iOS --no-use-binaries --cache-builds --log-path carthage.log
