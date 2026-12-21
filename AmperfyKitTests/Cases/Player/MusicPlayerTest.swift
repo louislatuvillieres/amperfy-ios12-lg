@@ -103,6 +103,7 @@ class MOCK_BackgroundLibraryVersionResyncer: BackgroundLibraryVersionResyncer {
 
 class MOCK_DownloadManagerDelegate: DownloadManagerDelegate {
     var requestPredicate: NSPredicate { return NSPredicate.alwaysTrue }
+    var parallelDownloadsCount: Int { return 1 }
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL { throw DownloadError.urlInvalid }
     func validateDownloadedData(download: Download) -> ResponseError? { return nil }
     func completedDownload(download: Download, context: NSManagedObjectContext) {}
