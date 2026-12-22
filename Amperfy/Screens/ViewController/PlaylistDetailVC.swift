@@ -9,7 +9,7 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
     private var editButton: UIBarButtonItem!
     private var doneButton: UIBarButtonItem!
     private var optionsButton: UIBarButtonItem!
-    var playlistOperationsView: PlaylistDetailTableHeader?
+    private let headerView = DetailHeaderView()
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -24,22 +24,12 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
         doneButton = UIBarButtonItem(title: "Done", style: .plain, target: self, action: #selector(endEditing))
         optionsButton = UIBarButtonItem(image: UIImage.ellipsis, style: .plain, target: self, action: #selector(optionsPressed))
         
-        let playlistTableHeaderFrameHeight = PlaylistDetailTableHeader.frameHeight
-        tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: playlistTableHeaderFrameHeight + DetailActionsView.height + 16))
-
-        if let playlistDetailTableHeaderView = ViewBuilder<PlaylistDetailTableHeader>.createFromNib(withinFixedFrame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: playlistTableHeaderFrameHeight)) {
-            playlistDetailTableHeaderView.prepare(toWorkOnPlaylist: playlist, rootView: self)
-            tableView.tableHeaderView?.addSubview(playlistDetailTableHeaderView)
-            playlistOperationsView = playlistDetailTableHeaderView
-        }
-        // Arpeggi style row: Shuffle, Play, Download
-        let actionsView = DetailActionsView(frame: CGRect(x: 0, y: playlistTableHeaderFrameHeight + 8, width: view.bounds.size.width, height: DetailActionsView.height))
-        actionsView.autoresizingMask = [.flexibleWidth]
-        actionsView.prepare(containable: playlist, rootView: self) { [weak self] in
+        // Apple Music style header: large mosaic, bold name, Shuffle / Play / Download
+        headerView.actionsView.prepare(containable: playlist, rootView: self) { [weak self] in
             guard let self = self else { return nil }
             return PlayContext(containable: self.playlist, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
         }
-        tableView.tableHeaderView?.addSubview(actionsView)
+        displayHeader()
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
         
         containableAtIndexPathCallback = { (indexPath) in
@@ -58,7 +48,7 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
         super.viewWillAppear(animated)
         refreshBarButtons()
         playlist.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
-            self.playlistOperationsView?.refresh()
+            self.displayHeader()
         }
     }
     
@@ -91,14 +81,49 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
 
     @objc private func startEditing() {
         tableView.isEditing = true
-        playlistOperationsView?.startEditing()
+        headerView.isEditingName = true
         refreshBarButtons()
     }
     
     @objc private func endEditing() {
         tableView.isEditing = false
-        playlistOperationsView?.endEditing()
+        headerView.nameTextField.resignFirstResponder()
+        renamePlaylist(to: headerView.nameTextField.text)
+        headerView.isEditingName = false
+        displayHeader()
         refreshBarButtons()
+    }
+    
+    private func renamePlaylist(to name: String?) {
+        guard let name = name, !name.isEmpty, name != playlist.name else { return }
+        playlist.name = name
+        guard appDelegate.persistentStorage.settings.isOnlineMode else { return }
+        appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+            let syncLibrary = LibraryStorage(context: context)
+            let syncer = self.appDelegate.backendApi.createLibrarySyncer()
+            let playlistAsync = self.playlist.getManagedObject(in: context, library: syncLibrary)
+            syncer.syncUpload(playlistToUpdateName: playlistAsync, library: syncLibrary)
+        }
+    }
+    
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutHeader(force: false)
+    }
+    
+    private func displayHeader() {
+        let info = playlist.info(for: appDelegate.backendProxy.selectedApi, type: .long)
+        headerView.display(container: playlist, subtitle: nil, info: info)
+        layoutHeader(force: true)
+    }
+    
+    /// A table header is laid out by frame: resize it when the width or the name length changes
+    private func layoutHeader(force: Bool) {
+        let width = tableView.bounds.width
+        let size = CGSize(width: width, height: headerView.height(forWidth: width))
+        guard force || headerView.frame.size != size else { return }
+        headerView.frame = CGRect(origin: .zero, size: size)
+        tableView.tableHeaderView = headerView
     }
     
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -125,7 +150,7 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
     override func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
         if editingStyle == .delete {
             playlist.remove(at: indexPath.row)
-            self.playlistOperationsView?.refresh()
+            self.displayHeader()
             if appDelegate.persistentStorage.settings.isOnlineMode {
                 appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
                     let syncLibrary = LibraryStorage(context: context)
@@ -169,7 +194,7 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
             let playlistAsync = self.playlist.getManagedObject(in: context, library: syncLibrary)
             syncer.syncDown(playlist: playlistAsync, library: syncLibrary)
             DispatchQueue.main.async {
-                self.playlistOperationsView?.refresh()
+                self.displayHeader()
                 self.refreshControl?.endRefreshing()
             }
         }

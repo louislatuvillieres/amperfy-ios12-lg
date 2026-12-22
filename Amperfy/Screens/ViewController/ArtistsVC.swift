@@ -18,7 +18,7 @@ class ArtistsVC: SingleFetchedResultsTableViewController<ArtistMO> {
         
         configureSearchController(placeholder: "Search in \"Artists\"", scopeButtonTitles: ["All", "Cached"], showSearchBarAtEnter: false)
         tableView.register(nibName: GenericTableCell.typeName)
-        tableView.rowHeight = GenericTableCell.rowHeight
+        tableView.rowHeight = GenericTableCell.rowHeight + 8 // airier rows, Apple Music style
 
         filterButton = UIBarButtonItem(image: UIImage.filter, style: .plain, target: self, action: #selector(filterButtonPressed))
         sortButton = UIBarButtonItem(image: UIImage.sort, style: .plain, target: self, action: #selector(sortButtonPressed))

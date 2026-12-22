@@ -208,19 +208,38 @@ class AlbumGridRowCell: UITableViewCell {
     }
 }
 
-/// Album detail header: large centered cover, bold title, pink artist, gray genre and year, Arpeggi style action row
-class AlbumDetailHeaderView: UIView {
+/// Detail header for albums, artists, genres and playlists: large centered artwork (round for artists),
+/// bold title, optional pink subtitle button (the album's artist), gray info line, Arpeggi style action row
+class DetailHeaderView: UIView {
     
-    private static let artworkSize: CGFloat = 240
+    private static let squareArtworkSize: CGFloat = 240
+    private static let roundArtworkSize: CGFloat = 200
     
-    var onArtist: (() -> Void)?
+    var onSubtitle: (() -> Void)?
     let actionsView = DetailActionsView()
+    /// Shown instead of the title while a playlist is renamed
+    let nameTextField = UITextField()
+    var isEditingName = false {
+        didSet {
+            nameTextField.isHidden = !isEditingName
+            titleLabel.isHidden = isEditingName
+            if isEditingName { nameTextField.text = titleLabel.text }
+        }
+    }
     
     private let artworkShadow = UIView()
-    private let artworkImage = LibraryEntityImage(frame: .zero)
+    private let artworkImage = EntityImageView(frame: CGRect(x: 0, y: 0, width: 240, height: 240))
     private let titleLabel = UILabel()
-    private let artistButton = UIButton(type: .system)
+    private let subtitleButton = UIButton(type: .system)
     private let infoLabel = UILabel()
+    private var isRoundArtwork = false
+    
+    private var artworkSize: CGFloat {
+        return isRoundArtwork ? Self.roundArtworkSize : Self.squareArtworkSize
+    }
+    private var artworkCornerRadius: CGFloat {
+        return isRoundArtwork ? artworkSize / 2 : 12
+    }
     
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -229,40 +248,49 @@ class AlbumDetailHeaderView: UIView {
         artworkShadow.layer.shadowOpacity = 0.2
         artworkShadow.layer.shadowRadius = 12
         artworkShadow.layer.shadowOffset = CGSize(width: 0, height: 6)
-        artworkImage.contentMode = .scaleAspectFill
-        artworkImage.layer.cornerRadius = 12
         artworkShadow.addSubview(artworkImage)
         
         titleLabel.font = UIFont.systemFont(ofSize: 22, weight: .bold)
         titleLabel.textColor = .labelColor
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 2
-        artistButton.titleLabel?.font = UIFont.systemFont(ofSize: 20)
-        artistButton.titleLabel?.lineBreakMode = .byTruncatingTail
-        artistButton.tintColor = .appAccent
-        artistButton.addTarget(self, action: #selector(artistPressed), for: .touchUpInside)
+        nameTextField.font = titleLabel.font
+        nameTextField.textAlignment = .center
+        nameTextField.borderStyle = .roundedRect
+        nameTextField.clearButtonMode = .whileEditing
+        nameTextField.isHidden = true
+        subtitleButton.titleLabel?.font = UIFont.systemFont(ofSize: 20)
+        subtitleButton.titleLabel?.lineBreakMode = .byTruncatingTail
+        subtitleButton.tintColor = .appAccent
+        subtitleButton.addTarget(self, action: #selector(subtitlePressed), for: .touchUpInside)
         infoLabel.font = UIFont.systemFont(ofSize: 13)
         infoLabel.textColor = .secondaryLabelColor
         infoLabel.textAlignment = .center
         
-        [artworkShadow, titleLabel, artistButton, infoLabel, actionsView].forEach { addSubview($0) }
+        [artworkShadow, titleLabel, nameTextField, subtitleButton, infoLabel, actionsView].forEach { addSubview($0) }
     }
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not used")
     }
     
+    func display(container: PlayableContainable, subtitle: String?, info: String?, isRoundArtwork: Bool = false) {
+        self.isRoundArtwork = isRoundArtwork
+        artworkImage.display(container: container)
+        titleLabel.text = container.name
+        subtitleButton.setTitle(subtitle, for: .normal)
+        subtitleButton.isHidden = subtitle == nil
+        infoLabel.text = info
+        infoLabel.isHidden = info?.isEmpty ?? true
+        actionsView.refreshDownloadState()
+        setNeedsLayout()
+    }
+    
     func display(album: Album) {
-        artworkImage.displayAndUpdate(entity: album)
-        titleLabel.text = album.name
-        artistButton.setTitle(album.subtitle, for: .normal)
-        artistButton.isHidden = album.subtitle == nil
         var info = [String]()
         if let genre = album.genre { info.append(genre.name) }
         if album.year > 0 { info.append("\(album.year)") }
-        infoLabel.text = info.joined(separator: " · ")
-        actionsView.refreshDownloadState()
-        setNeedsLayout()
+        display(container: album, subtitle: album.subtitle, info: info.joined(separator: " · "))
     }
     
     private func titleHeight(forWidth width: CGFloat) -> CGFloat {
@@ -270,7 +298,10 @@ class AlbumDetailHeaderView: UIView {
     }
     
     func height(forWidth width: CGFloat) -> CGFloat {
-        return 16 + Self.artworkSize + 20 + titleHeight(forWidth: width) + 2 + 26 + 18 + 20 + DetailActionsView.height + 16
+        var height = 16 + artworkSize + 20 + max(titleHeight(forWidth: width), 30) + 2
+        if !subtitleButton.isHidden { height += 26 }
+        if !infoLabel.isHidden { height += 18 }
+        return height + 20 + DetailActionsView.height + 16
     }
     
     override func layoutSubviews() {
@@ -278,22 +309,126 @@ class AlbumDetailHeaderView: UIView {
         let width = bounds.width
         let contentWidth = width - 2 * AlbumGrid.margin
         var y: CGFloat = 16
-        artworkShadow.frame = CGRect(x: (width - Self.artworkSize) / 2, y: y, width: Self.artworkSize, height: Self.artworkSize)
+        artworkShadow.frame = CGRect(x: (width - artworkSize) / 2, y: y, width: artworkSize, height: artworkSize)
         artworkImage.frame = artworkShadow.bounds
-        artworkShadow.layer.shadowPath = UIBezierPath(roundedRect: artworkShadow.bounds, cornerRadius: 12).cgPath
-        y += Self.artworkSize + 20
-        let titleHeight = self.titleHeight(forWidth: width)
+        // EntityImageView sets its own small radius when it displays: apply ours afterwards
+        artworkImage.layer.cornerRadius = artworkCornerRadius
+        artworkImage.layer.masksToBounds = true
+        artworkShadow.layer.shadowPath = UIBezierPath(roundedRect: artworkShadow.bounds, cornerRadius: artworkCornerRadius).cgPath
+        y += artworkSize + 20
+        let titleHeight = max(self.titleHeight(forWidth: width), 30)
         titleLabel.frame = CGRect(x: AlbumGrid.margin, y: y, width: contentWidth, height: titleHeight)
+        nameTextField.frame = CGRect(x: AlbumGrid.margin, y: y + (titleHeight - 36) / 2, width: contentWidth, height: 36)
         y += titleHeight + 2
-        artistButton.frame = CGRect(x: AlbumGrid.margin, y: y, width: contentWidth, height: 26)
-        y += 26
-        infoLabel.frame = CGRect(x: AlbumGrid.margin, y: y, width: contentWidth, height: 18)
-        y += 18 + 20
+        if !subtitleButton.isHidden {
+            subtitleButton.frame = CGRect(x: AlbumGrid.margin, y: y, width: contentWidth, height: 26)
+            y += 26
+        }
+        if !infoLabel.isHidden {
+            infoLabel.frame = CGRect(x: AlbumGrid.margin, y: y, width: contentWidth, height: 18)
+            y += 18
+        }
+        y += 20
         actionsView.frame = CGRect(x: 0, y: y, width: width, height: DetailActionsView.height)
     }
     
-    @objc private func artistPressed() {
-        onArtist?()
+    @objc private func subtitlePressed() {
+        onSubtitle?()
+    }
+}
+
+/// Bold Apple Music style section title ("Albums", "Songs") for detail and search tables
+class LargeSectionHeader: UIView {
+    
+    static let height: CGFloat = 44
+    private let label = UILabel()
+    
+    init(title: String) {
+        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: Self.height))
+        backgroundColor = .backgroundColor
+        label.text = title
+        label.font = UIFont.systemFont(ofSize: 22, weight: .bold)
+        label.textColor = .labelColor
+        addSubview(label)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = CGRect(x: AlbumGrid.margin, y: 12, width: bounds.width - 2 * AlbumGrid.margin, height: 28)
+    }
+}
+
+/// Horizontally scrolling row of album tiles ("Albums" on artist and genre details)
+class AlbumCarouselCell: UITableViewCell, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
+    
+    static let reuseId = "AlbumCarouselCell"
+    static let itemWidth: CGFloat = 150
+    static let rowHeight: CGFloat = itemWidth + AlbumGrid.labelsHeight + 8
+    
+    var albums = [Album]() {
+        didSet { collectionView.reloadData() }
+    }
+    var onSelect: ((Album) -> Void)?
+    var onMenu: ((Album) -> Void)?
+    
+    private let collectionView: UICollectionView = {
+        let layout = UICollectionViewFlowLayout()
+        layout.scrollDirection = .horizontal
+        layout.minimumLineSpacing = 12
+        layout.sectionInset = UIEdgeInsets(top: 0, left: AlbumGrid.margin, bottom: 0, right: AlbumGrid.margin)
+        layout.itemSize = CGSize(width: AlbumCarouselCell.itemWidth, height: AlbumCarouselCell.itemWidth + AlbumGrid.labelsHeight)
+        return UICollectionView(frame: .zero, collectionViewLayout: layout)
+    }()
+    
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+        backgroundColor = .clear
+        collectionView.backgroundColor = .clear
+        collectionView.showsHorizontalScrollIndicator = false
+        collectionView.dataSource = self
+        collectionView.delegate = self
+        collectionView.register(RecentAlbumCell.self, forCellWithReuseIdentifier: RecentAlbumCell.reuseId)
+        collectionView.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
+        contentView.addSubview(collectionView)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        collectionView.frame = CGRect(x: 0, y: 0, width: contentView.bounds.width, height: AlbumCarouselCell.itemWidth + AlbumGrid.labelsHeight)
+    }
+    
+    func scroll(to album: Album) {
+        guard let index = albums.firstIndex(of: album) else { return }
+        collectionView.scrollToItem(at: IndexPath(item: index, section: 0), at: .centeredHorizontally, animated: true)
+    }
+    
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        return albums.count
+    }
+    
+    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: RecentAlbumCell.reuseId, for: indexPath) as! RecentAlbumCell
+        cell.tile.display(album: albums[indexPath.item])
+        return cell
+    }
+    
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        onSelect?(albums[indexPath.item])
+    }
+    
+    @objc private func longPressed(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began,
+              let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView)) else { return }
+        onMenu?(albums[indexPath.item])
     }
 }
 

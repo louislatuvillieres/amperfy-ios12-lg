@@ -30,6 +30,22 @@ class GenericTableCell: BasicTableCell {
         let infoText = container.info(for: appDelegate.backendProxy.selectedApi, type: .short)
         infoLabel.isHidden = infoText.isEmpty
         infoLabel.text = infoText
+        // Apple Music artists: round photo and the name alone
+        isArtist = container is Artist
+        if isArtist {
+            subtitleLabel.isHidden = true
+            infoLabel.isHidden = true
+        }
+        setNeedsLayout()
+    }
+    
+    private var isArtist = false
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // EntityImageView applies its small radius on display: set the shape afterwards
+        entityImage.layer.cornerRadius = isArtist ? entityImage.bounds.width / 2 : RoundedImage.cornerRadius
+        entityImage.layer.masksToBounds = true
     }
 
     @objc func handleLongPressGesture(gesture: UILongPressGestureRecognizer) -> Void {

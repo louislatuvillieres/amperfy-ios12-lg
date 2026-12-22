@@ -7,7 +7,7 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
     var songToScrollTo: Song?
     private var fetchedResultsController: AlbumSongsFetchedResultsController!
     private var optionsButton: UIBarButtonItem!
-    private let headerView = AlbumDetailHeaderView()
+    private let headerView = DetailHeaderView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -23,7 +23,7 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
             guard let self = self else { return nil }
             return PlayContext(containable: self.album, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
         }
-        headerView.onArtist = { [weak self] in
+        headerView.onSubtitle = { [weak self] in
             guard let self = self, let artist = self.album.artist else { return }
             let artistDetailVC = ArtistDetailVC.instantiateFromAppStoryboard()
             artistDetailVC.artist = artist

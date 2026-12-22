@@ -9,7 +9,7 @@ class GenreDetailVC: BasicTableViewController {
     private var albumsFetchedResultsController: GenreAlbumsFetchedResultsController!
     private var songsFetchedResultsController: GenreSongsFetchedResultsController!
     private var optionsButton: UIBarButtonItem!
-    private var detailOperationsView: GenericDetailTableHeader?
+    private let headerView = DetailHeaderView()
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -22,24 +22,16 @@ class GenreDetailVC: BasicTableViewController {
         songsFetchedResultsController = GenreSongsFetchedResultsController(for: genre, managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)
         songsFetchedResultsController.delegate = self
         tableView.register(nibName: GenericTableCell.typeName)
-        tableView.register(nibName: GenericTableCell.typeName)
+        tableView.register(AlbumCarouselCell.self, forCellReuseIdentifier: AlbumCarouselCell.reuseId)
         tableView.register(nibName: SongTableCell.typeName)
         
         configureSearchController(placeholder: "Artists, Albums and Songs", scopeButtonTitles: ["All", "Cached"])
-        tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: GenericDetailTableHeader.frameHeight + DetailActionsView.height + 16))
-        if let genericDetailTableHeaderView = ViewBuilder<GenericDetailTableHeader>.createFromNib(withinFixedFrame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: GenericDetailTableHeader.frameHeight)) {
-            genericDetailTableHeaderView.prepare(toWorkOn: genre, rootView: self)
-            tableView.tableHeaderView?.addSubview(genericDetailTableHeaderView)
-            detailOperationsView = genericDetailTableHeaderView
-        }
-        // Arpeggi style row: Shuffle, Play, Download
-        let actionsView = DetailActionsView(frame: CGRect(x: 0, y: GenericDetailTableHeader.frameHeight + 8, width: view.bounds.size.width, height: DetailActionsView.height))
-        actionsView.autoresizingMask = [.flexibleWidth]
-        actionsView.prepare(containable: genre, rootView: self) { [weak self] in
+        // Apple Music style header: large artwork, bold name, Shuffle / Play / Download
+        headerView.actionsView.prepare(containable: genre, rootView: self) { [weak self] in
             guard let self = self else { return nil }
             return PlayContext(containable: self.genre, playables: self.songsFetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
         }
-        tableView.tableHeaderView?.addSubview(actionsView)
+        displayHeader()
         
         optionsButton = UIBarButtonItem(image: UIImage.ellipsis, style: .plain, target: self, action: #selector(optionsPressed))
         navigationItem.rightBarButtonItem = optionsButton
@@ -48,8 +40,6 @@ class GenreDetailVC: BasicTableViewController {
             switch indexPath.section+1 {
             case LibraryElement.Artist.rawValue:
                 return self.artistsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
-            case LibraryElement.Album.rawValue:
-                return self.albumsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
             case LibraryElement.Song.rawValue:
                 return self.songsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
             default:
@@ -62,11 +52,6 @@ class GenreDetailVC: BasicTableViewController {
                 let artist = self.artistsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
                 artist.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
                     completionHandler(SwipeActionContext(containable: artist))
-                }
-            case LibraryElement.Album.rawValue:
-                let album = self.albumsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
-                album.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
-                    completionHandler(SwipeActionContext(containable: album))
                 }
             case LibraryElement.Song.rawValue:
                 let songIndexPath = IndexPath(row: indexPath.row, section: 0)
@@ -82,8 +67,39 @@ class GenreDetailVC: BasicTableViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         genre.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
-            self.detailOperationsView?.refresh()
+            self.displayHeader()
         }
+    }
+    
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutHeader(force: false)
+    }
+    
+    private func displayHeader() {
+        let info = genre.info(for: appDelegate.backendProxy.selectedApi, type: .long)
+        headerView.display(container: genre, subtitle: nil, info: info)
+        layoutHeader(force: true)
+    }
+    
+    /// A table header is laid out by frame: resize it when the width or the name length changes
+    private func layoutHeader(force: Bool) {
+        let width = tableView.bounds.width
+        let size = CGSize(width: width, height: headerView.height(forWidth: width))
+        guard force || headerView.frame.size != size else { return }
+        headerView.frame = CGRect(origin: .zero, size: size)
+        tableView.tableHeaderView = headerView
+    }
+    
+    private var albums: [Album] {
+        return albumsFetchedResultsController.fetchedObjects?.map { Album(managedObject: $0) } ?? []
+    }
+    
+    private func showMenu(for album: Album) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let detailVC = LibraryEntityDetailVC()
+        detailVC.display(container: album, on: self)
+        present(detailVC, animated: true)
     }
     
     func convertIndexPathToPlayContext(songIndexPath: IndexPath) -> PlayContext? {
@@ -108,15 +124,15 @@ class GenreDetailVC: BasicTableViewController {
     }
     
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        return nil
+    }
+    
+    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard self.tableView(tableView, heightForHeaderInSection: section) > 0 else { return nil }
         switch section+1 {
-        case LibraryElement.Artist.rawValue:
-            return "Artists"
-        case LibraryElement.Album.rawValue:
-            return "Albums"
-        case LibraryElement.Song.rawValue:
-            return "Songs"
-        default:
-            return ""
+        case LibraryElement.Artist.rawValue: return LargeSectionHeader(title: "Artists")
+        case LibraryElement.Album.rawValue: return LargeSectionHeader(title: "Albums")
+        default: return LargeSectionHeader(title: "Songs")
         }
     }
 
@@ -125,7 +141,8 @@ class GenreDetailVC: BasicTableViewController {
         case LibraryElement.Artist.rawValue:
             return artistsFetchedResultsController.sections?[0].numberOfObjects ?? 0
         case LibraryElement.Album.rawValue:
-            return albumsFetchedResultsController.sections?[0].numberOfObjects ?? 0
+            // All albums live in one horizontally scrolling row
+            return albumsFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? 1 : 0
         case LibraryElement.Song.rawValue:
             return songsFetchedResultsController.sections?[0].numberOfObjects ?? 0
         default:
@@ -141,9 +158,10 @@ class GenreDetailVC: BasicTableViewController {
             cell.display(container: artist, rootView: self)
             return cell
         case LibraryElement.Album.rawValue:
-            let cell: GenericTableCell = dequeueCell(for: tableView, at: indexPath)
-            let album = albumsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
-            cell.display(container: album, rootView: self)
+            let cell = tableView.dequeueReusableCell(withIdentifier: AlbumCarouselCell.reuseId, for: indexPath) as! AlbumCarouselCell
+            cell.albums = albums
+            cell.onSelect = { [weak self] album in self?.performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album) }
+            cell.onMenu = { [weak self] album in self?.showMenu(for: album) }
             return cell
         case LibraryElement.Song.rawValue:
             let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)
@@ -158,11 +176,11 @@ class GenreDetailVC: BasicTableViewController {
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
         switch section+1 {
         case LibraryElement.Artist.rawValue:
-            return artistsFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? CommonScreenOperations.tableSectionHeightLarge : 0
+            return artistsFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? LargeSectionHeader.height : 0
         case LibraryElement.Album.rawValue:
-            return albumsFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? CommonScreenOperations.tableSectionHeightLarge : 0
+            return albumsFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? LargeSectionHeader.height : 0
         case LibraryElement.Song.rawValue:
-            return songsFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? CommonScreenOperations.tableSectionHeightLarge : 0
+            return songsFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? LargeSectionHeader.height : 0
         default:
             return 0.0
         }
@@ -173,7 +191,7 @@ class GenreDetailVC: BasicTableViewController {
         case LibraryElement.Artist.rawValue:
             return GenericTableCell.rowHeight
         case LibraryElement.Album.rawValue:
-            return GenericTableCell.rowHeight
+            return AlbumCarouselCell.rowHeight
         case LibraryElement.Song.rawValue:
             return SongTableCell.rowHeight
         default:
@@ -186,9 +204,6 @@ class GenreDetailVC: BasicTableViewController {
         case LibraryElement.Artist.rawValue:
             let artist = artistsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
             performSegue(withIdentifier: Segues.toArtistDetail.rawValue, sender: artist)
-        case LibraryElement.Album.rawValue:
-            let album = albumsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
-            performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album)
         case LibraryElement.Song.rawValue: break
         default: break
         }
@@ -230,8 +245,6 @@ class GenreDetailVC: BasicTableViewController {
         switch controller {
         case artistsFetchedResultsController.fetchResultsController:
             section = LibraryElement.Artist.rawValue - 1
-        case albumsFetchedResultsController.fetchResultsController:
-            section = LibraryElement.Album.rawValue - 1
         case songsFetchedResultsController.fetchResultsController:
             section = LibraryElement.Song.rawValue - 1
         default:
@@ -242,6 +255,20 @@ class GenreDetailVC: BasicTableViewController {
     }
     
     override func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange sectionInfo: NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType) {
+    }
+    
+    // Album changes refill the carousel row instead of animating single rows
+    override func controllerWillChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+        guard controller !== albumsFetchedResultsController.fetchResultsController else { return }
+        super.controllerWillChangeContent(controller)
+    }
+    
+    override func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+        guard controller !== albumsFetchedResultsController.fetchResultsController else {
+            tableView.reloadSections(IndexSet(integer: LibraryElement.Album.rawValue - 1), with: .none)
+            return
+        }
+        super.controllerDidChangeContent(controller)
     }
     
     @objc private func optionsPressed() {
