@@ -95,7 +95,9 @@ class SongTableCell: BasicTableCell {
     }
     
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        playIndicator.applyStyle()
+        super.traitCollectionDidChange(previousTraitCollection)
+        // UIKit can send this before display(song:) has created the indicator
+        playIndicator?.applyStyle()
     }
 
 }
