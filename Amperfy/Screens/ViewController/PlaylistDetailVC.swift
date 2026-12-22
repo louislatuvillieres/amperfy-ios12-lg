@@ -106,6 +106,10 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
         let playlistItem = fetchedResultsController.getWrappedEntity(at: indexPath)
         if let playable = playlistItem.playable, let song = playable.asSong {
             cell.display(song: song, playContextCb: convertCellViewToPlayContext, rootView: self)
+        } else {
+            // Entry without a local song: show an empty row rather than the reused cell's old song
+            cell.song = nil
+            cell.contentView.isHidden = true
         }
         return cell
     }

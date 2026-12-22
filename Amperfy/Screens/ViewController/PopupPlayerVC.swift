@@ -261,11 +261,10 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     }
     
     func clearUserQueue() {
+        // The queue can empty itself while a menu offering "Clear" is open
+        guard !player.userQueue.isEmpty else { return }
         tableView.beginUpdates()
-        var indexPaths = [IndexPath]()
-        for i in 0...self.player.userQueue.count-1 {
-            indexPaths.append(IndexPath(row: i, section: 1))
-        }
+        let indexPaths = (0..<player.userQueue.count).map { IndexPath(row: $0, section: 1) }
         tableView.deleteRows(at: indexPaths, with: .fade)
         appDelegate.player.clearUserQueue()
         tableView.endUpdates()

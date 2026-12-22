@@ -53,7 +53,8 @@ class SongTableCell: BasicTableCell {
     
     override func prepareForReuse() {
         super.prepareForReuse()
-        playIndicator.reset()
+        contentView.isHidden = false
+        playIndicator?.reset() // nil when the cell was never given a song
     }
     
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
