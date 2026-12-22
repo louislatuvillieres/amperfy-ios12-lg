@@ -24,6 +24,8 @@ class NowPlayingInfoCenterHandler {
             MPMediaItemPropertyArtist: playable.creatorName,
             MPMediaItemPropertyPlaybackDuration: backendAudioPlayer.duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: backendAudioPlayer.elapsedTime,
+            // Rate 0 freezes the lock screen progress while paused
+            MPNowPlayingInfoPropertyPlaybackRate: backendAudioPlayer.isPlaying ? 1.0 : 0.0,
             MPMediaItemPropertyArtwork: MPMediaItemArtwork.init(boundsSize: playable.image(setting: persistentStorage.settings.artworkDisplayPreference).size, requestHandler: { (size) -> UIImage in
                 return playable.image(setting: self.persistentStorage.settings.artworkDisplayPreference)
             })
@@ -43,7 +45,6 @@ extension NowPlayingInfoCenterHandler: MusicPlayable {
         if let curPlayable = musicPlayer.currentlyPlaying {
             updateNowPlayingInfo(playable: curPlayable)
         }
-        nowPlayingInfoCenter.nowPlayingInfo = [:]
     }
     
     func didStopPlaying() {
