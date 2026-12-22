@@ -19,10 +19,9 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
         tableView.register(nibName: AlbumSongTableCell.typeName)
         tableView.rowHeight = AlbumSongTableCell.albumSongRowHeight
         
-        headerView.onPlay = { [weak self] isShuffled in
-            guard let self = self else { return }
-            let playContext = PlayContext(containable: self.album, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
-            isShuffled ? self.appDelegate.player.playShuffled(context: playContext) : self.appDelegate.player.play(context: playContext)
+        headerView.actionsView.prepare(containable: album, rootView: self) { [weak self] in
+            guard let self = self else { return nil }
+            return PlayContext(containable: self.album, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
         }
         headerView.onArtist = { [weak self] in
             guard let self = self, let artist = self.album.artist else { return }

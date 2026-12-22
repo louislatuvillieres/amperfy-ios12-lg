@@ -23,18 +23,20 @@ class ArtistDetailVC: BasicTableViewController {
         tableView.register(nibName: SongTableCell.typeName)
         
         configureSearchController(placeholder: "Albums and Songs", scopeButtonTitles: ["All", "Cached"])
-        tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: GenericDetailTableHeader.frameHeight + LibraryElementDetailTableHeaderView.frameHeight))
+        tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: GenericDetailTableHeader.frameHeight + DetailActionsView.height + 16))
         if let genericDetailTableHeaderView = ViewBuilder<GenericDetailTableHeader>.createFromNib(withinFixedFrame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: GenericDetailTableHeader.frameHeight)) {
             genericDetailTableHeaderView.prepare(toWorkOn: artist, rootView: self)
             tableView.tableHeaderView?.addSubview(genericDetailTableHeaderView)
             detailOperationsView = genericDetailTableHeaderView
         }
-        if let libraryElementDetailTableHeaderView = ViewBuilder<LibraryElementDetailTableHeaderView>.createFromNib(withinFixedFrame: CGRect(x: 0, y: GenericDetailTableHeader.frameHeight, width: view.bounds.size.width, height: LibraryElementDetailTableHeaderView.frameHeight)) {
-            libraryElementDetailTableHeaderView.prepare(
-                playContextCb: {() in PlayContext(containable: self.artist, playables: self.songsFetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])},
-                with: appDelegate.player)
-            tableView.tableHeaderView?.addSubview(libraryElementDetailTableHeaderView)
+        // Arpeggi style row: Shuffle, Play, Download
+        let actionsView = DetailActionsView(frame: CGRect(x: 0, y: GenericDetailTableHeader.frameHeight + 8, width: view.bounds.size.width, height: DetailActionsView.height))
+        actionsView.autoresizingMask = [.flexibleWidth]
+        actionsView.prepare(containable: artist, rootView: self) { [weak self] in
+            guard let self = self else { return nil }
+            return PlayContext(containable: self.artist, playables: self.songsFetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
         }
+        tableView.tableHeaderView?.addSubview(actionsView)
         
         optionsButton = UIBarButtonItem(image: UIImage.ellipsis, style: .plain, target: self, action: #selector(optionsPressed))
         navigationItem.rightBarButtonItem = optionsButton

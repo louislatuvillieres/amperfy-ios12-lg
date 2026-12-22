@@ -25,19 +25,21 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
         optionsButton = UIBarButtonItem(image: UIImage.ellipsis, style: .plain, target: self, action: #selector(optionsPressed))
         
         let playlistTableHeaderFrameHeight = PlaylistDetailTableHeader.frameHeight
-        tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: playlistTableHeaderFrameHeight + LibraryElementDetailTableHeaderView.frameHeight))
+        tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: playlistTableHeaderFrameHeight + DetailActionsView.height + 16))
 
         if let playlistDetailTableHeaderView = ViewBuilder<PlaylistDetailTableHeader>.createFromNib(withinFixedFrame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: playlistTableHeaderFrameHeight)) {
             playlistDetailTableHeaderView.prepare(toWorkOnPlaylist: playlist, rootView: self)
             tableView.tableHeaderView?.addSubview(playlistDetailTableHeaderView)
             playlistOperationsView = playlistDetailTableHeaderView
         }
-        if let libraryElementDetailTableHeaderView = ViewBuilder<LibraryElementDetailTableHeaderView>.createFromNib(withinFixedFrame: CGRect(x: 0, y: playlistTableHeaderFrameHeight, width: view.bounds.size.width, height: LibraryElementDetailTableHeaderView.frameHeight)) {
-            libraryElementDetailTableHeaderView.prepare(
-                playContextCb: {() in PlayContext(containable: self.playlist, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])},
-                with: appDelegate.player)
-            tableView.tableHeaderView?.addSubview(libraryElementDetailTableHeaderView)
+        // Arpeggi style row: Shuffle, Play, Download
+        let actionsView = DetailActionsView(frame: CGRect(x: 0, y: playlistTableHeaderFrameHeight + 8, width: view.bounds.size.width, height: DetailActionsView.height))
+        actionsView.autoresizingMask = [.flexibleWidth]
+        actionsView.prepare(containable: playlist, rootView: self) { [weak self] in
+            guard let self = self else { return nil }
+            return PlayContext(containable: self.playlist, playables: self.fetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode) ?? [])
         }
+        tableView.tableHeaderView?.addSubview(actionsView)
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
         
         containableAtIndexPathCallback = { (indexPath) in

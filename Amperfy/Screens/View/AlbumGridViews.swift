@@ -208,22 +208,19 @@ class AlbumGridRowCell: UITableViewCell {
     }
 }
 
-/// Album detail header: large centered cover, bold title, blue artist, gray genre and year, Play and Shuffle buttons
+/// Album detail header: large centered cover, bold title, pink artist, gray genre and year, Arpeggi style action row
 class AlbumDetailHeaderView: UIView {
     
     private static let artworkSize: CGFloat = 240
-    private static let buttonHeight: CGFloat = 48
     
-    var onPlay: ((_ isShuffled: Bool) -> Void)?
     var onArtist: (() -> Void)?
+    let actionsView = DetailActionsView()
     
     private let artworkShadow = UIView()
     private let artworkImage = LibraryEntityImage(frame: .zero)
     private let titleLabel = UILabel()
     private let artistButton = UIButton(type: .system)
     private let infoLabel = UILabel()
-    private let playButton = UIButton(type: .system)
-    private let shuffleButton = UIButton(type: .system)
     
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -248,27 +245,11 @@ class AlbumDetailHeaderView: UIView {
         infoLabel.textColor = .secondaryLabelColor
         infoLabel.textAlignment = .center
         
-        configure(button: playButton, title: "Play", image: UIImage.play)
-        configure(button: shuffleButton, title: "Shuffle", image: UIImage.shuffle)
-        playButton.addTarget(self, action: #selector(playPressed), for: .touchUpInside)
-        shuffleButton.addTarget(self, action: #selector(shufflePressed), for: .touchUpInside)
-        
-        [artworkShadow, titleLabel, artistButton, infoLabel, playButton, shuffleButton].forEach { addSubview($0) }
+        [artworkShadow, titleLabel, artistButton, infoLabel, actionsView].forEach { addSubview($0) }
     }
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not used")
-    }
-    
-    private func configure(button: UIButton, title: String, image: UIImage) {
-        button.setTitle(title, for: .normal)
-        button.setImage(image.withRenderingMode(.alwaysTemplate), for: .normal)
-        button.imageView?.contentMode = .scaleAspectFit
-        button.imageEdgeInsets = UIEdgeInsets(top: 14, left: -6, bottom: 14, right: 6)
-        button.titleLabel?.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
-        button.tintColor = .appAccent
-        button.backgroundColor = UIColor(white: 0.94, alpha: 1)
-        button.layer.cornerRadius = 8
     }
     
     func display(album: Album) {
@@ -280,6 +261,7 @@ class AlbumDetailHeaderView: UIView {
         if let genre = album.genre { info.append(genre.name) }
         if album.year > 0 { info.append("\(album.year)") }
         infoLabel.text = info.joined(separator: " · ")
+        actionsView.refreshDownloadState()
         setNeedsLayout()
     }
     
@@ -288,7 +270,7 @@ class AlbumDetailHeaderView: UIView {
     }
     
     func height(forWidth width: CGFloat) -> CGFloat {
-        return 16 + Self.artworkSize + 20 + titleHeight(forWidth: width) + 2 + 26 + 18 + 20 + Self.buttonHeight + 16
+        return 16 + Self.artworkSize + 20 + titleHeight(forWidth: width) + 2 + 26 + 18 + 20 + DetailActionsView.height + 16
     }
     
     override func layoutSubviews() {
@@ -307,22 +289,141 @@ class AlbumDetailHeaderView: UIView {
         y += 26
         infoLabel.frame = CGRect(x: AlbumGrid.margin, y: y, width: contentWidth, height: 18)
         y += 18 + 20
-        let buttonWidth = (contentWidth - AlbumGrid.spacing) / 2
-        playButton.frame = CGRect(x: AlbumGrid.margin, y: y, width: buttonWidth, height: Self.buttonHeight)
-        shuffleButton.frame = CGRect(x: AlbumGrid.margin + buttonWidth + AlbumGrid.spacing, y: y, width: buttonWidth, height: Self.buttonHeight)
+        actionsView.frame = CGRect(x: 0, y: y, width: width, height: DetailActionsView.height)
     }
     
     @objc private func artistPressed() {
         onArtist?()
     }
+}
+
+/// Arpeggi style action row for album, playlist, artist and genre details:
+/// round Shuffle button, wide pink "Play" button, round Download button (a gray check once everything is downloaded)
+class DetailActionsView: UIView {
+    
+    static let height: CGFloat = 48
+    /// Downloads bigger than this ask for confirmation first (artists and genres can hold a lot of songs)
+    private static let confirmDownloadCount = 50
+    
+    private let shuffleButton = UIButton(type: .system)
+    private let playButton = UIButton(type: .system)
+    private let downloadButton = UIButton(type: .system)
+    
+    private var appDelegate: AppDelegate { return UIApplication.shared.delegate as! AppDelegate }
+    private var containable: PlayableContainable?
+    private var playContextCb: (() -> PlayContext?)?
+    private weak var rootView: UIViewController?
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        playButton.setTitle("Play", for: .normal)
+        playButton.setImage(Self.fitted(UIImage.play, side: 16), for: .normal)
+        playButton.titleLabel?.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+        playButton.tintColor = .white
+        playButton.backgroundColor = .appAccent
+        playButton.imageEdgeInsets = UIEdgeInsets(top: 0, left: -6, bottom: 0, right: 6)
+        playButton.titleEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: -6)
+        shuffleButton.setImage(Self.fitted(UIImage.shuffle, side: 20), for: .normal)
+        shuffleButton.accessibilityLabel = "Shuffle"
+        downloadButton.accessibilityLabel = "Download"
+        [shuffleButton, downloadButton].forEach {
+            $0.tintColor = .appAccent
+            $0.backgroundColor = UIColor(white: 0, alpha: 0.06)
+        }
+        playButton.addTarget(self, action: #selector(playPressed), for: .touchUpInside)
+        shuffleButton.addTarget(self, action: #selector(shufflePressed), for: .touchUpInside)
+        downloadButton.addTarget(self, action: #selector(downloadPressed), for: .touchUpInside)
+        [shuffleButton, playButton, downloadButton].forEach { addSubview($0) }
+        refreshDownloadState()
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+    
+    /// playContextCb builds what Play and Shuffle start; containable gives the songs to download
+    func prepare(containable: PlayableContainable, rootView: UIViewController, playContextCb: @escaping () -> PlayContext?) {
+        self.containable = containable
+        self.rootView = rootView
+        self.playContextCb = playContextCb
+        refreshDownloadState()
+    }
+    
+    func refreshDownloadState() {
+        let isOffline = appDelegate.persistentStorage.settings.isOfflineMode
+        downloadButton.isHidden = isOffline
+        let isDownloaded = containable.map { !$0.playables.isEmpty && $0.playables.isCachedCompletely } ?? false
+        downloadButton.isEnabled = !isDownloaded && (containable?.isDownloadAvailable ?? false)
+        downloadButton.setImage(isDownloaded ? Self.checkImage : Self.fitted(UIImage.download, side: 22), for: .normal)
+        downloadButton.tintColor = isDownloaded ? .secondaryLabelColor : .appAccent
+        downloadButton.accessibilityValue = isDownloaded ? "Downloaded" : nil
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let side = Self.height
+        let margin = AlbumGrid.margin
+        let spacing: CGFloat = 12
+        shuffleButton.frame = CGRect(x: margin, y: 0, width: side, height: side)
+        downloadButton.frame = CGRect(x: bounds.width - margin - side, y: 0, width: side, height: side)
+        playButton.frame = CGRect(x: shuffleButton.frame.maxX + spacing, y: 0, width: max(0, downloadButton.frame.minX - spacing - shuffleButton.frame.maxX - spacing), height: side)
+        shuffleButton.layer.cornerRadius = side / 2
+        downloadButton.layer.cornerRadius = side / 2
+        playButton.layer.cornerRadius = side / 2
+    }
     
     @objc private func playPressed() {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        onPlay?(false)
+        play(isShuffled: false)
     }
     
     @objc private func shufflePressed() {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        onPlay?(true)
+        play(isShuffled: true)
     }
+    
+    private func play(isShuffled: Bool) {
+        guard let playContext = playContextCb?() else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        isShuffled ? appDelegate.player.playShuffled(context: playContext) : appDelegate.player.play(context: playContext)
+    }
+    
+    @objc private func downloadPressed() {
+        guard let playables = containable?.playables.filter({ !$0.isCached }), !playables.isEmpty else { return }
+        let startDownload = {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            self.appDelegate.playableDownloadManager.download(objects: playables)
+            // Avoid queueing twice; the check appears once the songs are on the device
+            self.downloadButton.isEnabled = false
+        }
+        guard playables.count > Self.confirmDownloadCount, let rootView = rootView else {
+            startDownload()
+            return
+        }
+        let alert = UIAlertController(title: "Download \(playables.count) songs?", message: "This uses network traffic and device storage.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Download", style: .default) { _ in startDownload() })
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        rootView.present(alert, animated: true)
+    }
+    
+    private static func fitted(_ image: UIImage, side: CGFloat) -> UIImage {
+        let scale = min(side / image.size.width, side / image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(.alwaysTemplate)
+    }
+    
+    /// Check mark drawn in code (no SF Symbols on iOS 12)
+    private static let checkImage: UIImage = {
+        UIGraphicsImageRenderer(size: CGSize(width: 20, height: 16)).image { _ in
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: 2, y: 8.5))
+            path.addLine(to: CGPoint(x: 7.5, y: 14))
+            path.addLine(to: CGPoint(x: 18, y: 2))
+            path.lineWidth = 2.5
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            UIColor.black.setStroke()
+            path.stroke()
+        }.withRenderingMode(.alwaysTemplate)
+    }()
 }
