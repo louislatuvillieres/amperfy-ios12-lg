@@ -46,17 +46,51 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
         filterButton.image = displayFilter == .all ? UIImage.filter : UIImage.filterActive
     }
 
-    // Grid: each table row shows two albums of the same section
+    // Fetched sections are keyed by the full album name (one album each): group them by index letter for the grid
+    private var gridTitles = [String]()
+    private var gridSections = [[IndexPath]]()
+    
+    private func rebuildGridSections() {
+        gridTitles = []
+        gridSections = []
+        let controller = fetchedResultsController.fetchResultsController
+        for (sectionIndex, info) in (controller.sections ?? []).enumerated() {
+            let title = controller.sectionIndexTitle(forSectionName: info.name) ?? "?"
+            let paths = (0..<info.numberOfObjects).map { IndexPath(row: $0, section: sectionIndex) }
+            if title == gridTitles.last {
+                gridSections[gridSections.count - 1] += paths
+            } else {
+                gridTitles.append(title)
+                gridSections.append(paths)
+            }
+        }
+    }
+    
+    override func numberOfSections(in tableView: UITableView) -> Int {
+        _ = super.numberOfSections(in: tableView) // keeps the empty state message
+        rebuildGridSections()
+        return gridSections.count
+    }
+    
+    // Grid: each table row shows two albums of the same letter
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return (super.tableView(tableView, numberOfRowsInSection: section) + 1) / 2
+        return (gridSections[section].count + 1) / 2
+    }
+    
+    override func sectionIndexTitles(for tableView: UITableView) -> [String]? {
+        return gridTitles
+    }
+    
+    override func tableView(_ tableView: UITableView, sectionForSectionIndexTitle title: String, at index: Int) -> Int {
+        return index
     }
     
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: AlbumGridRowCell.reuseId, for: indexPath) as! AlbumGridRowCell
-        let albumCount = super.tableView(tableView, numberOfRowsInSection: indexPath.section)
+        let paths = gridSections[indexPath.section]
         let leftIndex = indexPath.row * 2
-        let left: Album = fetchedResultsController.getWrappedEntity(at: IndexPath(row: leftIndex, section: indexPath.section))
-        let right: Album? = leftIndex + 1 < albumCount ? fetchedResultsController.getWrappedEntity(at: IndexPath(row: leftIndex + 1, section: indexPath.section)) : nil
+        let left: Album = fetchedResultsController.getWrappedEntity(at: paths[leftIndex])
+        let right: Album? = leftIndex + 1 < paths.count ? fetchedResultsController.getWrappedEntity(at: paths[leftIndex + 1]) : nil
         cell.display(left: left, right: right)
         cell.onSelect = { [weak self] album in
             self?.performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album)
@@ -103,9 +137,10 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         switch sortType {
         case .name:
-            return super.tableView(tableView, titleForHeaderInSection: section)
+            return gridTitles[section]
         case .rating:
-            if let sectionNameInitial = super.tableView(tableView, titleForHeaderInSection: section), sectionNameInitial != SectionIndexType.noRatingIndexSymbol {
+            let sectionNameInitial = gridTitles[section]
+            if sectionNameInitial != SectionIndexType.noRatingIndexSymbol {
                 return "\(sectionNameInitial) Star\(sectionNameInitial != "1" ? "s" : "")"
             } else {
                 return "Not rated"
