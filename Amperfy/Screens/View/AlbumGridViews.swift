@@ -314,6 +314,17 @@ class DetailActionsView: UIView {
     private var playContextCb: (() -> PlayContext?)?
     private weak var rootView: UIViewController?
     
+    // Live download progress: a ring around the Download button, polled from Core Data while songs download
+    private let ringTrackLayer = CAShapeLayer()
+    private let ringProgressLayer = CAShapeLayer()
+    private var trackedPlayables = [AbstractPlayable]()
+    private var trackedTotal = 1
+    private var cachedAtTrackingStart = 0
+    private var trackingStart = Date()
+    private var progressTimer: Timer?
+    /// Downloads are created in the background after the tap: a song without one still counts as queued for this long
+    private static let queueingGracePeriod: TimeInterval = 10
+    
     override init(frame: CGRect) {
         super.init(frame: frame)
         playButton.setTitle("Play", for: .normal)
@@ -334,7 +345,21 @@ class DetailActionsView: UIView {
         shuffleButton.addTarget(self, action: #selector(shufflePressed), for: .touchUpInside)
         downloadButton.addTarget(self, action: #selector(downloadPressed), for: .touchUpInside)
         [shuffleButton, playButton, downloadButton].forEach { addSubview($0) }
+        for ring in [ringTrackLayer, ringProgressLayer] {
+            ring.fillColor = UIColor.clear.cgColor
+            ring.lineWidth = 3
+            ring.lineCap = .round
+            downloadButton.layer.addSublayer(ring)
+        }
+        ringTrackLayer.strokeColor = UIColor(white: 0, alpha: 0.12).cgColor
+        ringProgressLayer.strokeColor = UIColor.appAccent.cgColor
+        ringProgressLayer.strokeEnd = 0
+        setRingVisible(false)
         refreshDownloadState()
+    }
+    
+    deinit {
+        progressTimer?.invalidate()
     }
     
     required init?(coder: NSCoder) {
@@ -352,11 +377,86 @@ class DetailActionsView: UIView {
     func refreshDownloadState() {
         let isOffline = appDelegate.persistentStorage.settings.isOfflineMode
         downloadButton.isHidden = isOffline
-        let isDownloaded = containable.map { !$0.playables.isEmpty && $0.playables.isCachedCompletely } ?? false
+        guard progressTimer == nil else { return }
+        let playables = containable?.playables ?? []
+        let isDownloaded = !playables.isEmpty && playables.isCachedCompletely
+        // Reopening a detail while its songs download: pick the ring up where it is
+        let queued = playables.filter { !$0.isCached && Self.isQueued($0) }
+        if !isDownloaded, !isOffline, !queued.isEmpty {
+            startTracking(queued, isJustQueued: false)
+            return
+        }
+        showIdle(isDownloaded: isDownloaded)
+    }
+    
+    private func showIdle(isDownloaded: Bool) {
+        setRingVisible(false)
         downloadButton.isEnabled = !isDownloaded && (containable?.isDownloadAvailable ?? false)
         downloadButton.setImage(isDownloaded ? Self.checkImage : Self.fitted(UIImage.download, side: 22), for: .normal)
         downloadButton.tintColor = isDownloaded ? .secondaryLabelColor : .appAccent
         downloadButton.accessibilityValue = isDownloaded ? "Downloaded" : nil
+    }
+    
+    /// A download that is waiting or running (not finished, not failed)
+    private static func isQueued(_ playable: AbstractPlayable) -> Bool {
+        guard let download = playable.playableManagedObject.download else { return false }
+        return download.finishDate == nil && download.errorDate == nil
+    }
+    
+    private func startTracking(_ playables: [AbstractPlayable], isJustQueued: Bool) {
+        trackedPlayables = playables
+        let allPlayables = containable?.playables ?? playables
+        trackedTotal = max(playables.count, allPlayables.count)
+        cachedAtTrackingStart = allPlayables.filter { $0.isCached }.count
+        trackingStart = isJustQueued ? Date() : .distantPast
+        downloadButton.isEnabled = false
+        downloadButton.setImage(nil, for: .normal)
+        downloadButton.accessibilityValue = "Downloading"
+        setRingVisible(true)
+        updateProgress()
+        progressTimer?.invalidate()
+        progressTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.updateProgress()
+        }
+    }
+    
+    private func updateProgress() {
+        let total = max(1, trackedTotal)
+        let alreadyCached = cachedAtTrackingStart
+        var done = 0
+        var partial: Float = 0
+        var isAnyPending = false
+        let isInGracePeriod = Date().timeIntervalSince(trackingStart) < Self.queueingGracePeriod
+        for playable in trackedPlayables {
+            if playable.isCached {
+                done += 1
+            } else if let download = playable.playableManagedObject.download, download.errorDate == nil {
+                isAnyPending = true
+                partial += download.progressPercent
+            } else if isInGracePeriod {
+                // Not queued yet, or a failed download that is about to be reset for the retry
+                isAnyPending = true
+            }
+        }
+        let progress = (Float(alreadyCached + done) + partial) / Float(total)
+        ringProgressLayer.strokeEnd = CGFloat(min(1, max(0.02, progress)))
+        if done == trackedPlayables.count || !isAnyPending {
+            // Everything is on the device, or the rest failed: show the check or offer a retry
+            stopTracking()
+            let playables = containable?.playables ?? []
+            showIdle(isDownloaded: !playables.isEmpty && playables.isCachedCompletely)
+        }
+    }
+    
+    private func stopTracking() {
+        progressTimer?.invalidate()
+        progressTimer = nil
+        trackedPlayables = []
+    }
+    
+    private func setRingVisible(_ isVisible: Bool) {
+        ringTrackLayer.isHidden = !isVisible
+        ringProgressLayer.isHidden = !isVisible
     }
     
     override func layoutSubviews() {
@@ -369,6 +469,10 @@ class DetailActionsView: UIView {
         playButton.frame = CGRect(x: shuffleButton.frame.maxX + spacing, y: 0, width: max(0, downloadButton.frame.minX - spacing - shuffleButton.frame.maxX - spacing), height: side)
         shuffleButton.layer.cornerRadius = side / 2
         downloadButton.layer.cornerRadius = side / 2
+        // Ring starts at 12 o'clock and runs clockwise
+        let ringPath = UIBezierPath(arcCenter: CGPoint(x: side / 2, y: side / 2), radius: side / 2 - 8, startAngle: -.pi / 2, endAngle: 1.5 * .pi, clockwise: true).cgPath
+        ringTrackLayer.path = ringPath
+        ringProgressLayer.path = ringPath
         playButton.layer.cornerRadius = side / 2
     }
     
@@ -391,8 +495,7 @@ class DetailActionsView: UIView {
         let startDownload = {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             self.appDelegate.playableDownloadManager.download(objects: playables)
-            // Avoid queueing twice; the check appears once the songs are on the device
-            self.downloadButton.isEnabled = false
+            self.startTracking(playables, isJustQueued: true)
         }
         guard playables.count > Self.confirmDownloadCount, let rootView = rootView else {
             startDownload()
