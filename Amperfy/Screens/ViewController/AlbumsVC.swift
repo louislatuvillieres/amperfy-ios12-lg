@@ -53,7 +53,8 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
     private func rebuildGridSections() {
         gridTitles = []
         gridSections = []
-        let controller = fetchedResultsController.fetchResultsController
+        // change(sortType:) reloads the table once before the first fetched results controller exists
+        guard let controller = fetchedResultsController?.fetchResultsController else { return }
         for (sectionIndex, info) in (controller.sections ?? []).enumerated() {
             let title = controller.sectionIndexTitle(forSectionName: info.name) ?? "?"
             let paths = (0..<info.numberOfObjects).map { IndexPath(row: $0, section: sectionIndex) }
