@@ -242,7 +242,7 @@ class AlbumDetailHeaderView: UIView {
         titleLabel.numberOfLines = 2
         artistButton.titleLabel?.font = UIFont.systemFont(ofSize: 20)
         artistButton.titleLabel?.lineBreakMode = .byTruncatingTail
-        artistButton.tintColor = .defaultBlue
+        artistButton.tintColor = .appAccent
         artistButton.addTarget(self, action: #selector(artistPressed), for: .touchUpInside)
         infoLabel.font = UIFont.systemFont(ofSize: 13)
         infoLabel.textColor = .secondaryLabelColor
@@ -266,7 +266,7 @@ class AlbumDetailHeaderView: UIView {
         button.imageView?.contentMode = .scaleAspectFit
         button.imageEdgeInsets = UIEdgeInsets(top: 14, left: -6, bottom: 14, right: 6)
         button.titleLabel?.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
-        button.tintColor = .defaultBlue
+        button.tintColor = .appAccent
         button.backgroundColor = UIColor(white: 0.94, alpha: 1)
         button.layer.cornerRadius = 8
     }

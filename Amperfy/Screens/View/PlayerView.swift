@@ -80,7 +80,7 @@ class PlayerView: UIView {
         artworkContainerView.layer.shadowOffset = CGSize(width: 0, height: 8)
         titleLargeLabel.font = UIFont.systemFont(ofSize: 21, weight: .semibold)
         artistNameLargeLabel.font = UIFont.systemFont(ofSize: 21)
-        artistNameLargeLabel.textColor = .defaultBlue
+        artistNameLargeLabel.textColor = .appAccent
         timeSlider.minimumTrackTintColor = Self.trackFilledColor
         timeSlider.maximumTrackTintColor = Self.trackEmptyColor
         [elapsedTimeLabel, remainingTimeLabel].forEach {
@@ -663,7 +663,7 @@ class PlayerView: UIView {
         shuffleButton.imageView?.contentMode = .scaleAspectFit
         if player.isShuffle {
             shuffleButton.setImage(UIImage.shuffle.withRenderingMode(.alwaysTemplate), for: .normal)
-            shuffleButton.tintColor = .defaultBlue
+            shuffleButton.tintColor = .appAccent
         } else {
             shuffleButton.setImage(UIImage.shuffleOff.withRenderingMode(.alwaysTemplate), for: .normal)
             shuffleButton.tintColor = .labelColor

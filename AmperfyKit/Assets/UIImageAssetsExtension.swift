@@ -69,8 +69,8 @@ extension UIImage {
         let buildView = EntityImageView(frame: frame)
         let grayScale = 0.92
         let artworkBackgroundColor = UIColor(red: grayScale, green: grayScale, blue: grayScale, alpha: 1)
-        let imageTintColor = !switchColors ? .defaultBlue : artworkBackgroundColor
-        let backgroundColor = switchColors ? .defaultBlue : artworkBackgroundColor
+        let imageTintColor = !switchColors ? .appAccent : artworkBackgroundColor
+        let backgroundColor = switchColors ? .appAccent : artworkBackgroundColor
         buildView.configureStyling(image: image, imageSizeType: iconSizeType, imageTintColor: imageTintColor, backgroundColor: backgroundColor)
         buildView.layoutIfNeeded()
         return buildView.screenshot ?? UIImage()

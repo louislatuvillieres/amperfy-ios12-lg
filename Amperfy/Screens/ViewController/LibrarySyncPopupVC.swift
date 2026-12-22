@@ -22,7 +22,7 @@ class LibrarySyncPopupVC: UIViewController {
     var message = ""
     var logType = LogEntryType.info
     var onClose: (() -> Void)?
-    private var popupColor = UIColor.systemBlue
+    private var popupColor = UIColor.appAccent
     private var icon = FontAwesomeIcon.Sync
     private var iconAnimation = PopupIconAnimation.zoomInZoomOut
     private var closeButtonOnPressed: ((Bool) -> Void)?
@@ -117,7 +117,7 @@ class LibrarySyncPopupVC: UIViewController {
             popupColor = .red
             self.icon = customIcon != nil ? customIcon! : .Exclamation
         case .info:
-            popupColor = .defaultBlue
+            popupColor = .appAccent
             self.icon = customIcon != nil ? customIcon! : .Info
         case .debug:
             popupColor = .systemGray

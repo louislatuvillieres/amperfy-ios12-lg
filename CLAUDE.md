@@ -57,4 +57,4 @@ phone and install it with Filza.
 
 Apple Music / Arpeggi feel: large artwork, bold large titles, clean white/black backgrounds,
 a full-screen player with big cover art, rounded corners, generous spacing.
-Accent color: blue. Never orange.
+Accent color: Apple Music pink (#FA2D48, `UIColor.appAccent`). Never orange.

@@ -34,7 +34,7 @@ class PopupPlayerSectionHeader: UIView {
         self.buttonPressAction = buttonPressAction
         rightButton.isHidden = buttonPressAction == nil
         rightButton.isEnabled = buttonPressAction != nil
-        rightButton.backgroundColor = buttonPressAction != nil ? UIColor.defaultBlue : UIColor.clear
+        rightButton.backgroundColor = buttonPressAction != nil ? UIColor.appAccent : UIColor.clear
         if buttonPressAction != nil {
             labelTrailingToSuperviewTrailingConstraint.constant = rightButtonWidthConstraint.constant + 16.0
         } else {

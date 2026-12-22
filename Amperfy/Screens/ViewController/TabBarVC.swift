@@ -21,7 +21,7 @@ class TabBarVC: UITabBarController {
         self.popupPlayer = PopupPlayerVC.instantiateFromAppStoryboard()
         popupPlayer?.hostingTabBarVC = self
         displayPopupBar()
-        self.popupBar.tintColor = UIColor.defaultBlue
+        self.popupBar.tintColor = UIColor.appAccent
         self.popupBar.imageView.layer.cornerRadius = 5
         self.popupBar.progressViewStyle = .bottom
         // Apple Music style mini player: cover, left-aligned title and artist, play and next buttons

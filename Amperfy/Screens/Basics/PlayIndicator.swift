@@ -23,7 +23,7 @@ class PlayIndicatorHandler {
             indicator = VYPlayIndicator()
             indicatorDict[viewControllerTypeName] = indicator
             indicator!.indicatorStyle = .modern
-            indicator!.color = .defaultBlue
+            indicator!.color = .appAccent
         }
         return indicator!
     }

@@ -6,8 +6,8 @@ class AmperfyBannerColors: BannerColorsProtocol {
     internal func color(for style: BannerStyle) -> UIColor {
         switch style {
         case .danger: return .red
-        case .info:  return .defaultBlue
-        case .customView: return .defaultBlue
+        case .info:  return .appAccent
+        case .customView: return .appAccent
         case .success: return .green
         case .warning: return .yellow
         }

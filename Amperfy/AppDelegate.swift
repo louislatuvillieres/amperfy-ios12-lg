@@ -79,8 +79,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     
     func configureDefaultNavigationBarStyle() {
         UINavigationBar.appearance().shadowImage = UIImage()
-        UINavigationBar.appearance().tintColor = .defaultBlue
-        UITabBar.appearance().tintColor = .defaultBlue
+        UINavigationBar.appearance().tintColor = .appAccent
+        UITabBar.appearance().tintColor = .appAccent
     }
     
     func configureBackgroundFetch() {
@@ -108,7 +108,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         configureNotificationHandling()
         initEventLogger()
         self.window = MainWindow(frame: UIScreen.main.bounds)
-        self.window?.tintColor = .defaultBlue
+        self.window?.tintColor = .appAccent
         
         guard let credentials = persistentStorage.loginCredentials else {
             let initialViewController = LoginVC.instantiateFromAppStoryboard()

@@ -9,7 +9,7 @@ class OptionsButton: UIButton {
     
     func configureStyle() {
         layer.cornerRadius = 15
-        self.backgroundColor = UIColor.defaultBlue
+        self.backgroundColor = UIColor.appAccent
         self.tintColor = UIColor.white
         self.titleLabel?.font = UIFont.systemFont(ofSize: 26)
     }
