@@ -74,6 +74,7 @@
                 <outlet property="artistLabelLeadingConstraint" destination="69g-Qg-fnj" id="bGd-dv-it9"/>
                 <outlet property="cacheIconImage" destination="59g-M4-BV0" id="cob-f2-gd9"/>
                 <outlet property="cacheIndicatorImage" destination="59g-M4-BV0" id="DEG-6l-yYB"/>
+                <outlet property="titleCenterYConstraint" destination="bvj-Mr-vRL" id="tCY-aS-c01"/>
                 <outlet property="titleLabel" destination="hPr-VQ-rTt" id="wmq-Vm-6lz"/>
                 <outlet property="trackNumberLabel" destination="GFX-bI-uSL" id="Vzm-7H-jGn"/>
             </connections>

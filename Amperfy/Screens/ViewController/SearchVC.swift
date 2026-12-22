@@ -3,6 +3,9 @@ import CoreData
 import AmperfyKit
 
 class SearchVC: BasicTableViewController {
+    
+    /// Apple Music order of the result sections
+    private static let sectionOrder: [LibraryElement] = [.Artist, .Album, .Song, .Playlist]
 
     private var playlistFetchedResultsController: PlaylistFetchedResultsController!
     private var artistFetchedResultsController: ArtistFetchedResultsController!
@@ -29,7 +32,7 @@ class SearchVC: BasicTableViewController {
         tableView.separatorStyle = .none
         
         containableAtIndexPathCallback = { (indexPath) in
-            switch indexPath.section {
+            switch Self.sectionOrder[indexPath.section].rawValue {
             case LibraryElement.Playlist.rawValue:
                 return self.playlistFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
             case LibraryElement.Artist.rawValue:
@@ -50,7 +53,7 @@ class SearchVC: BasicTableViewController {
     }
     
     func determSwipeActionContext(at indexPath: IndexPath, completionHandler: @escaping (_ actionContext: SwipeActionContext?) -> Void) {
-        switch indexPath.section {
+        switch Self.sectionOrder[indexPath.section].rawValue {
         case LibraryElement.Playlist.rawValue:
             let playlist = playlistFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
             playlist.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
@@ -80,7 +83,7 @@ class SearchVC: BasicTableViewController {
     }
 
     func convertCellViewToPlayContext(cell: UITableViewCell) -> PlayContext? {
-        guard let indexPath = tableView.indexPath(for: cell), indexPath.section == LibraryElement.Song.rawValue else { return nil }
+        guard let indexPath = tableView.indexPath(for: cell), Self.sectionOrder[indexPath.section] == .Song else { return nil }
         let song = songFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
         return PlayContext(containable: song)
     }
@@ -88,11 +91,20 @@ class SearchVC: BasicTableViewController {
     // MARK: - Table view data source
     
     override func numberOfSections(in tableView: UITableView) -> Int {
-        return LibraryElement.allCases.count
+        return Self.sectionOrder.count
     }
     
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        switch section {
+        return nil
+    }
+    
+    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard self.tableView(tableView, heightForHeaderInSection: section) > 0 else { return nil }
+        return LargeSectionHeader(title: sectionTitle(section))
+    }
+    
+    private func sectionTitle(_ section: Int) -> String {
+        switch Self.sectionOrder[section].rawValue {
         case LibraryElement.Playlist.rawValue:
             return "Playlists"
         case LibraryElement.Artist.rawValue:
@@ -107,7 +119,7 @@ class SearchVC: BasicTableViewController {
     }
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        switch section {
+        switch Self.sectionOrder[section].rawValue {
         case LibraryElement.Playlist.rawValue:
             return playlistFetchedResultsController.sections?[0].numberOfObjects ?? 0
         case LibraryElement.Artist.rawValue:
@@ -122,7 +134,7 @@ class SearchVC: BasicTableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        switch indexPath.section {
+        switch Self.sectionOrder[indexPath.section].rawValue {
         case LibraryElement.Playlist.rawValue:
             let cell: PlaylistTableCell = dequeueCell(for: tableView, at: indexPath)
             let playlist = playlistFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
@@ -149,22 +161,22 @@ class SearchVC: BasicTableViewController {
     }
     
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        switch section {
+        switch Self.sectionOrder[section].rawValue {
         case LibraryElement.Playlist.rawValue:
-            return playlistFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? CommonScreenOperations.tableSectionHeightLarge : 0
+            return playlistFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? LargeSectionHeader.height : 0
         case LibraryElement.Artist.rawValue:
-            return artistFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? CommonScreenOperations.tableSectionHeightLarge : 0
+            return artistFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? LargeSectionHeader.height : 0
         case LibraryElement.Album.rawValue:
-            return albumFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? CommonScreenOperations.tableSectionHeightLarge : 0
+            return albumFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? LargeSectionHeader.height : 0
         case LibraryElement.Song.rawValue:
-            return songFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? CommonScreenOperations.tableSectionHeightLarge : 0
+            return songFetchedResultsController.sections?[0].numberOfObjects ?? 0 > 0 ? LargeSectionHeader.height : 0
         default:
             return 0.0
         }
     }
     
     override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        switch indexPath.section {
+        switch Self.sectionOrder[indexPath.section].rawValue {
         case LibraryElement.Playlist.rawValue:
             return PlaylistTableCell.rowHeight
         case LibraryElement.Artist.rawValue:
@@ -179,7 +191,7 @@ class SearchVC: BasicTableViewController {
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        switch indexPath.section {
+        switch Self.sectionOrder[indexPath.section].rawValue {
         case LibraryElement.Playlist.rawValue:
             let playlist = playlistFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
             performSegue(withIdentifier: Segues.toPlaylistDetail.rawValue, sender: playlist)
@@ -245,13 +257,13 @@ class SearchVC: BasicTableViewController {
         var section: Int = 0
         switch controller {
         case playlistFetchedResultsController.fetchResultsController:
-            section = LibraryElement.Playlist.rawValue
+            section = Self.sectionOrder.firstIndex(of: .Playlist) ?? 0
         case artistFetchedResultsController.fetchResultsController:
-            section = LibraryElement.Artist.rawValue
+            section = Self.sectionOrder.firstIndex(of: .Artist) ?? 0
         case albumFetchedResultsController.fetchResultsController:
-            section = LibraryElement.Album.rawValue
+            section = Self.sectionOrder.firstIndex(of: .Album) ?? 0
         case songFetchedResultsController.fetchResultsController:
-            section = LibraryElement.Song.rawValue
+            section = Self.sectionOrder.firstIndex(of: .Song) ?? 0
         default:
             return
         }

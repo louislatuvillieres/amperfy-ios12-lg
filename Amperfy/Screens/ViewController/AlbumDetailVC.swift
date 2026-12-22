@@ -18,6 +18,7 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
         configureSearchController(placeholder: "Search in \"Album\"", scopeButtonTitles: ["All", "Cached"])
         tableView.register(nibName: AlbumSongTableCell.typeName)
         tableView.rowHeight = AlbumSongTableCell.albumSongRowHeight
+        tableView.separatorInset = UIEdgeInsets(top: 0, left: AlbumSongTableCell.separatorLeftInset, bottom: 0, right: 0)
         
         headerView.actionsView.prepare(containable: album, rootView: self) { [weak self] in
             guard let self = self else { return nil }
