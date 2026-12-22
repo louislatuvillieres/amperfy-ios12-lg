@@ -66,8 +66,8 @@ public class Playlist: Identifyable {
         internalPlayables = sortedPlaylistItems.compactMap{ $0.playable }
     }
     public var playables: [AbstractPlayable] {
+        // The items KVO observer flags changes: rebuilding on every call made long player queues slow
         if internalPlayables == nil || isInternalArrayUpdateNeeded { updateInternalArrays() }
-        updateInternalPlayables()
         return internalPlayables ?? [AbstractPlayable]()
     }
     
