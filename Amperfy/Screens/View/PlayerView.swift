@@ -496,23 +496,15 @@ class PlayerView: UIView {
     }
     
     // The forward assets are far larger than play/pause (121 pt wide): bar items show images at their own size
-    private static let popupForward = fitted(UIImage.forward, in: 24)
-    private static let popupSkipForward30 = fitted(UIImage.skipForward30, in: 24)
+    private static let popupForward = UIImage.forward.fitted(in: 24)
+    private static let popupSkipForward30 = UIImage.skipForward30.fitted(in: 24)
     // Full player: solid glyphs, play/pause a bit taller than previous/next like Apple Music
-    private static let largePlay = fitted(UIImage.play, in: largeIconSide)
-    private static let largePause = fitted(UIImage.pause, in: largeIconSide)
-    private static let largeForward = fitted(UIImage.forward, in: largeIconSide + 6)
-    private static let largeBackward = fitted(UIImage.backward, in: largeIconSide + 6)
-    private static let largeSkipForward30 = fitted(UIImage.skipForward30, in: largeIconSide - 4)
-    private static let largeSkipBackward15 = fitted(UIImage.skipBackward15, in: largeIconSide - 4)
-    
-    private static func fitted(_ image: UIImage, in side: CGFloat) -> UIImage {
-        let scale = min(side / image.size.width, side / image.size.height)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }.withRenderingMode(.alwaysTemplate)
-    }
+    private static let largePlay = UIImage.play.fitted(in: largeIconSide)
+    private static let largePause = UIImage.pause.fitted(in: largeIconSide)
+    private static let largeForward = UIImage.forward.fitted(in: largeIconSide + 6)
+    private static let largeBackward = UIImage.backward.fitted(in: largeIconSide + 6)
+    private static let largeSkipForward30 = UIImage.skipForward30.fitted(in: largeIconSide - 4)
+    private static let largeSkipBackward15 = UIImage.skipBackward15.fitted(in: largeIconSide - 4)
     
     func fetchSongInfoAndUpdateViews() {
         guard self.appDelegate.persistentStorage.settings.isOnlineMode else { return }
@@ -662,7 +654,7 @@ class PlayerView: UIView {
         displayPlaylistButton.accessibilityLabel = isQueueShown ? "Hide Queue" : "Show Queue"
     }
     
-    private static let queueIcon = fitted(UIImage.playlist, in: 24)
+    private static let queueIcon = UIImage.playlist.fitted(in: 24)
     
     func refreshPlayerModeChangeButton() {
         playerModeButton.imageView?.contentMode = .scaleAspectFit

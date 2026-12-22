@@ -123,12 +123,6 @@ public class AmperKit {
     public lazy var userStatistics = {
         return library.getUserStatistics(appVersion: Self.version)
     }()
-    public lazy var localNotificationManager = {
-        return LocalNotificationManager(userStatistics: userStatistics, persistentStorage: persistentStorage)
-    }()
-    public lazy var backgroundFetchTriggeredSyncer = {
-        return BackgroundFetchTriggeredSyncer(persistentStorage: persistentStorage, backendApi: backendApi, notificationManager: localNotificationManager, playableDownloadManager: playableDownloadManager)
-    }()
     public lazy var popupDisplaySemaphore = {
         return DispatchSemaphore(value: 1)
     }()

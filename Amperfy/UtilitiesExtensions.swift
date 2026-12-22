@@ -92,3 +92,14 @@ extension UIViewController {
         return Self.typeName
     }
 }
+
+extension UIImage {
+    /// Scaled (up or down) to fit a side x side box, as a template image for tinting
+    func fitted(in side: CGFloat) -> UIImage {
+        let scale = min(side / size.width, side / size.height)
+        let fittedSize = CGSize(width: size.width * scale, height: size.height * scale)
+        return UIGraphicsImageRenderer(size: fittedSize).image { _ in
+            draw(in: CGRect(origin: .zero, size: fittedSize))
+        }.withRenderingMode(.alwaysTemplate)
+    }
+}

@@ -62,9 +62,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     public lazy var userStatistics = {
         return AmperKit.shared.userStatistics
     }()
-    public lazy var localNotificationManager = {
-        return AmperKit.shared.localNotificationManager
-    }()
     public lazy var popupDisplaySemaphore = {
         return AmperKit.shared.popupDisplaySemaphore
     }()
