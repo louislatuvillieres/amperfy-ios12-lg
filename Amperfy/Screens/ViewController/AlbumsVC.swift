@@ -160,10 +160,8 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
     override func updateSearchResults(for searchController: UISearchController) {
         let searchText = searchController.searchBar.text ?? ""
         if searchText.count > 0, searchController.searchBar.selectedScopeButtonIndex == 0 {
-            appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
-                let backgroundLibrary = LibraryStorage(context: context)
-                let syncer = self.appDelegate.backendApi.createLibrarySyncer()
-                syncer.searchAlbums(searchText: searchText, library: backgroundLibrary)
+            searchOnServer { syncer, library in
+                syncer.searchAlbums(searchText: searchText, library: library)
             }
         }
         fetchedResultsController.search(searchText: searchText, onlyCached: searchController.searchBar.selectedScopeButtonIndex == 1, displayFilter: displayFilter)

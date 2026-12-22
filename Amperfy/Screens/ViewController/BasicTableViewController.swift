@@ -157,6 +157,25 @@ class BasicTableViewController: UITableViewController {
     var swipeCallback: SwipeActionCallback?
     private var isEditLockedDueToActiveSwipe = false
     
+    // Server searches create the objects they find: one at a time (no duplicates), only for the last keystroke
+    private static let serverSearchQueue = DispatchQueue(label: "ServerSearch")
+    private static let serverSearchDelay: TimeInterval = 0.4
+    private var serverSearchWorkItem: DispatchWorkItem?
+    
+    func searchOnServer(_ search: @escaping (LibrarySyncer, LibraryStorage) -> Void) {
+        serverSearchWorkItem?.cancel()
+        let persistentContainer = appDelegate.persistentStorage.persistentContainer
+        let backendApi = appDelegate.backendApi
+        let workItem = DispatchWorkItem {
+            let context = persistentContainer.newBackgroundContext()
+            context.performAndWait {
+                search(backendApi.createLibrarySyncer(), LibraryStorage(context: context))
+            }
+        }
+        serverSearchWorkItem = workItem
+        Self.serverSearchQueue.asyncAfter(deadline: .now() + Self.serverSearchDelay, execute: workItem)
+    }
+    
     override func viewDidLoad() {
         super.viewDidLoad()
         appDelegate = (UIApplication.shared.delegate as! AppDelegate)

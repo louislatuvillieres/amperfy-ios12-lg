@@ -215,20 +215,10 @@ class SearchVC: BasicTableViewController {
     override func updateSearchResults(for searchController: UISearchController) {
         guard let searchText = searchController.searchBar.text else { return }
         if searchText.count > 0, searchController.searchBar.selectedScopeButtonIndex == 0 {
-            appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
-                let backgroundLibrary = LibraryStorage(context: context)
-                let syncer = self.appDelegate.backendApi.createLibrarySyncer()
-                syncer.searchArtists(searchText: searchText, library: backgroundLibrary)
-            }
-            appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
-                let backgroundLibrary = LibraryStorage(context: context)
-                let syncer = self.appDelegate.backendApi.createLibrarySyncer()
-                syncer.searchAlbums(searchText: searchText, library: backgroundLibrary)
-            }
-            appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
-                let syncLibrary = LibraryStorage(context: context)
-                let syncer = self.appDelegate.backendApi.createLibrarySyncer()
-                syncer.searchSongs(searchText: searchText, library: syncLibrary)
+            searchOnServer { syncer, library in
+                syncer.searchArtists(searchText: searchText, library: library)
+                syncer.searchAlbums(searchText: searchText, library: library)
+                syncer.searchSongs(searchText: searchText, library: library)
             }
             playlistFetchedResultsController.search(searchText: searchText, playlistSearchCategory: .all)
             artistFetchedResultsController.search(searchText: searchText, onlyCached: false, displayFilter: .all)
