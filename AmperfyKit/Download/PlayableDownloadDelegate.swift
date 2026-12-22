@@ -1,5 +1,6 @@
 import Foundation
 import CoreData
+import UIKit
 
 class PlayableDownloadDelegate: DownloadManagerDelegate {
 
@@ -15,6 +16,8 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         return DownloadMO.onlyPlayablesPredicate
     }
     
+    private static let minFreeStorageInByte: Int64 = 200 * 1024 * 1024
+    
     var parallelDownloadsCount: Int {
         return 4
     }
@@ -27,6 +30,10 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         let playable = AbstractPlayable(managedObject: playableMO)
         guard !playable.isCached else {
             throw DownloadError.alreadyDownloaded 
+        }
+        // Keep room for the database and the system: a full device can't save the downloaded file anyway
+        if let freeBytes = UIDevice.availableDiskCapacityInByte, freeBytes < Self.minFreeStorageInByte {
+            throw DownloadError.notEnoughStorage
         }
         return try updateDownloadUrl(forPlayable: playable)
     }

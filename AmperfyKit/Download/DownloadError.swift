@@ -9,6 +9,7 @@ public enum DownloadError: Error {
     case emptyFile
     case apiErrorResponse
     case canceled
+    case notEnoughStorage
     
     public var description : String {
         switch self {
@@ -19,6 +20,7 @@ public enum DownloadError: Error {
         case .emptyFile: return "File is empty"
         case .apiErrorResponse: return "API Error"
         case .canceled: return "Cancled"
+        case .notEnoughStorage: return "Not enough storage on the device"
         }
     }
     
@@ -31,6 +33,7 @@ public enum DownloadError: Error {
         case .emptyFile: return 5
         case .apiErrorResponse: return 6
         case .canceled: return 7
+        case .notEnoughStorage: return 8
         }
     }
     
@@ -43,6 +46,7 @@ public enum DownloadError: Error {
         case 5: return .emptyFile
         case 6: return .apiErrorResponse
         case 7: return .canceled
+        case 8: return .notEnoughStorage
         default:
             return nil
         }

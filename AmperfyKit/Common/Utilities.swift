@@ -502,7 +502,12 @@ extension UIDevice {
     }
     
     public var availableDiskCapacityInByte: Int64? {
-        let fileURL = URL(fileURLWithPath:"/")
+        return Self.availableDiskCapacityInByte
+    }
+    
+    /// Free space on the data volume holding the app (not "/", the read-only system volume). Safe off the main thread.
+    public static var availableDiskCapacityInByte: Int64? {
+        let fileURL = URL(fileURLWithPath: NSHomeDirectory())
         guard let values = try? fileURL.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
               let capacity = values.volumeAvailableCapacity else { return nil }
         return Int64(capacity)
