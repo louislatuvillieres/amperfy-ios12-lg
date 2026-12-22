@@ -53,6 +53,7 @@ class SsPlaylistSongsParserDelegate: SsSongParserDelegate {
     override func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         switch(elementName) {
         case "playlist":
+            playlist.invalidateCachedItems()
             if items.count > parsedCount {
                 for i in Array(parsedCount...items.count-1) {
                     library.deletePlaylistItem(item: items[i])

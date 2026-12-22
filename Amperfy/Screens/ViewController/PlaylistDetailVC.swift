@@ -112,6 +112,8 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
     }
     
     private func displayHeader() {
+        // A sync in another context may have swapped songs inside existing entries
+        playlist.invalidateCachedItems()
         let info = playlist.info(for: appDelegate.backendProxy.selectedApi, type: .long)
         headerView.display(container: playlist, subtitle: nil, info: info)
         layoutHeader(force: true)

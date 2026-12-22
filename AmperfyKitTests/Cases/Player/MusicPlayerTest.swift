@@ -119,7 +119,8 @@ class MOCK_BackendApi: BackendApi {
     func isAuthenticated() -> Bool { return false }
     func isAuthenticationValid(credentials: LoginCredentials) -> Bool { return false }
     func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL? { return nil }
-    func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? { return nil }
+    // The player only reports playing once an item is loaded: give streams a URL
+    func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? { return URL(string: "https://localhost/stream/\(playable.id)") }
     func generateUrl(forArtwork artwork: Artwork) -> URL? { return nil }
     func checkForErrorResponse(inData data: Data) -> ResponseError? { return nil }
     func createLibrarySyncer() -> LibrarySyncer { return MOCK_LibrarySyncer() }

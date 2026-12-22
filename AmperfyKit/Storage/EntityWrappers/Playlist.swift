@@ -71,6 +71,11 @@ public class Playlist: Identifyable {
         return internalPlayables ?? [AbstractPlayable]()
     }
     
+    /// Item playables changed without the items relation changing (a sync reuses entries): rebuild on next access
+    public func invalidateCachedItems() {
+        isInternalArrayUpdateNeeded = true
+    }
+    
     private func updateInternalArrays() {
         isInternalArrayUpdateNeeded = false
         updateSortedPlaylistItems()
