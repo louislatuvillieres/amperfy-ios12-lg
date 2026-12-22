@@ -51,10 +51,17 @@ extension NowPlayingInfoCenterHandler: MusicPlayable {
         nowPlayingInfoCenter.nowPlayingInfo = nil
     }
     
+    // Called every second: only touch the time, rebuilding the artwork each tick costs battery
     func didElapsedTimeChange() {
-        if let curPlayable = musicPlayer.currentlyPlaying {
+        guard let curPlayable = musicPlayer.currentlyPlaying else { return }
+        guard var info = nowPlayingInfoCenter.nowPlayingInfo else {
             updateNowPlayingInfo(playable: curPlayable)
+            return
         }
+        info[MPMediaItemPropertyPlaybackDuration] = backendAudioPlayer.duration
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = backendAudioPlayer.elapsedTime
+        info[MPNowPlayingInfoPropertyPlaybackRate] = backendAudioPlayer.isPlaying ? 1.0 : 0.0
+        nowPlayingInfoCenter.nowPlayingInfo = info
     }
     
     func didPlaylistChange() { }
