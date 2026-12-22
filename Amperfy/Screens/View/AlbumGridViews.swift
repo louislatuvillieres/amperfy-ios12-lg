@@ -328,13 +328,13 @@ class DetailActionsView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         playButton.setTitle("Play", for: .normal)
-        playButton.setImage(Self.fitted(UIImage.play, side: 16), for: .normal)
+        playButton.setImage(UIImage.play.fitted(in: 16), for: .normal)
         playButton.titleLabel?.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
         playButton.tintColor = .white
         playButton.backgroundColor = .appAccent
         playButton.imageEdgeInsets = UIEdgeInsets(top: 0, left: -6, bottom: 0, right: 6)
         playButton.titleEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: -6)
-        shuffleButton.setImage(Self.fitted(UIImage.shuffle, side: 20), for: .normal)
+        shuffleButton.setImage(UIImage.shuffle.fitted(in: 20), for: .normal)
         shuffleButton.accessibilityLabel = "Shuffle"
         downloadButton.accessibilityLabel = "Download"
         [shuffleButton, downloadButton].forEach {
@@ -392,7 +392,7 @@ class DetailActionsView: UIView {
     private func showIdle(isDownloaded: Bool) {
         setRingVisible(false)
         downloadButton.isEnabled = !isDownloaded && (containable?.isDownloadAvailable ?? false)
-        downloadButton.setImage(isDownloaded ? Self.checkImage : Self.fitted(UIImage.download, side: 22), for: .normal)
+        downloadButton.setImage(isDownloaded ? Self.checkImage : UIImage.download.fitted(in: 22), for: .normal)
         downloadButton.tintColor = isDownloaded ? .secondaryLabelColor : .appAccent
         downloadButton.accessibilityValue = isDownloaded ? "Downloaded" : nil
     }
@@ -492,27 +492,23 @@ class DetailActionsView: UIView {
     
     @objc private func downloadPressed() {
         guard let playables = containable?.playables.filter({ !$0.isCached }), !playables.isEmpty else { return }
-        let startDownload = {
+        Self.confirmDownload(count: playables.count, on: rootView) {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             self.appDelegate.playableDownloadManager.download(objects: playables)
             self.startTracking(playables, isJustQueued: true)
         }
-        guard playables.count > Self.confirmDownloadCount, let rootView = rootView else {
+    }
+    
+    /// Runs startDownload at once for small downloads, after a confirmation alert for big ones
+    static func confirmDownload(count: Int, on rootView: UIViewController?, startDownload: @escaping () -> Void) {
+        guard count > confirmDownloadCount, let rootView = rootView else {
             startDownload()
             return
         }
-        let alert = UIAlertController(title: "Download \(playables.count) songs?", message: "This uses network traffic and device storage.", preferredStyle: .alert)
+        let alert = UIAlertController(title: "Download \(count) songs?", message: "This uses network traffic and device storage.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Download", style: .default) { _ in startDownload() })
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         rootView.present(alert, animated: true)
-    }
-    
-    private static func fitted(_ image: UIImage, side: CGFloat) -> UIImage {
-        let scale = min(side / image.size.width, side / image.size.height)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }.withRenderingMode(.alwaysTemplate)
     }
     
     /// Check mark drawn in code (no SF Symbols on iOS 12)

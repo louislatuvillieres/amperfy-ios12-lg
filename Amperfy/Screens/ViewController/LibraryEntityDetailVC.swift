@@ -388,9 +388,14 @@ class LibraryEntityDetailVC: UIViewController {
     }
     
     private func download() {
-        dismiss(animated: true)
-        if !entityPlayables.isEmpty {
-            appDelegate.playableDownloadManager.download(objects: entityPlayables)
+        let playables = entityPlayables.filter { !$0.isCached }
+        let rootView = self.rootView
+        let downloadManager = appDelegate.playableDownloadManager
+        dismiss(animated: true) {
+            guard !playables.isEmpty else { return }
+            DetailActionsView.confirmDownload(count: playables.count, on: rootView) {
+                downloadManager.download(objects: playables)
+            }
         }
     }
     
