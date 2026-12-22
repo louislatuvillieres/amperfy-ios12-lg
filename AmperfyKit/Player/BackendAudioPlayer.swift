@@ -133,8 +133,10 @@ class BackendAudioPlayer {
             clearPlayer()
             return
         }
+        // The stored file is the original or a server transcode: name and announce it by what it really is
+        let format = playableData.audioFileFormat
         // Writing the temp file fails when the device storage is full
-        guard let itemUrl = try? playableData.createLocalUrl(fileName: "curPlayItem.mp3") else {
+        guard let itemUrl = try? playableData.createLocalUrl(fileName: "curPlayItem.\(format?.fileExtension ?? "mp3")") else {
             clearPlayer()
             eventLogger.info(topic: "Player Info", statusCode: .playerError, message: "\"\(playable.displayString)\" could not be prepared for playback. The device storage may be full.", displayPopup: true)
             return
@@ -142,7 +144,7 @@ class BackendAudioPlayer {
         os_log(.default, "Play item: %s", playable.displayString)
         playType = .cache
         if playable.isSong { userStatistics.playedSong(isPlayedFromCache: true) }
-        insert(playable: playable, withUrl: itemUrl)
+        insert(playable: playable, withUrl: itemUrl, mimeType: format?.mimeType)
     }
     
     private func insertStreamPlayable(playable: AbstractPlayable) {
@@ -153,14 +155,14 @@ class BackendAudioPlayer {
         os_log(.default, "Stream item: %s", playable.displayString)
         playType = .stream
         if playable.isSong { userStatistics.playedSong(isPlayedFromCache: false) }
-        insert(playable: playable, withUrl: streamUrl)
+        insert(playable: playable, withUrl: streamUrl, mimeType: playable.iOsCompatibleContentType)
     }
 
-    private func insert(playable: AbstractPlayable, withUrl url: URL) {
+    private func insert(playable: AbstractPlayable, withUrl url: URL, mimeType: String?) {
         player.pause()
         player.replaceCurrentItem(with: nil)
         var item: AVPlayerItem?
-        if let mimeType = playable.iOsCompatibleContentType {
+        if let mimeType = mimeType {
             let asset: AVURLAsset = AVURLAsset(url: url, options: ["AVURLAssetOutOfBandMIMETypeKey" : mimeType])
             item = AVPlayerItem(asset: asset)
         } else {
@@ -170,4 +172,20 @@ class BackendAudioPlayer {
         NotificationCenter.default.addObserver(self, selector: #selector(itemFinishedPlaying), name: NSNotification.Name.AVPlayerItemDidPlayToEndTime, object: player.currentItem)
     }
 
+}
+
+extension Data {
+    /// Audio format read from the file's first bytes; nil when unknown (AVPlayer then sniffs it itself)
+    var audioFileFormat: (fileExtension: String, mimeType: String)? {
+        guard count >= 12 else { return nil }
+        let bytes = [UInt8](prefix(12))
+        func ascii(_ range: Range<Int>) -> String { return String(bytes: bytes[range], encoding: .ascii) ?? "" }
+        if ascii(0..<4) == "fLaC" { return ("flac", "audio/flac") }
+        if ascii(4..<8) == "ftyp" { return ("m4a", "audio/mp4") }
+        if ascii(0..<4) == "RIFF", ascii(8..<12) == "WAVE" { return ("wav", "audio/x-wav") }
+        if ascii(0..<4) == "FORM" { return ("aiff", "audio/x-aiff") }
+        // MP3: an ID3 tag or an MPEG frame sync
+        if ascii(0..<3) == "ID3" || (bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0) { return ("mp3", "audio/mpeg") }
+        return nil
+    }
 }
