@@ -58,13 +58,10 @@ class PlayableTableCell: BasicTableCell {
             self.reorderLabel?.isHidden = true
         }
         
-        if playerIndexCb != nil {
-            cacheIconImage.tintColor = UIColor.labelColor
-            artistLabel.textColor = UIColor.labelColor
-        } else {
-            cacheIconImage.tintColor = UIColor.secondaryLabelColor
-            artistLabel.textColor = UIColor.secondaryLabelColor
-        }
+        // Apple Music rows: gray artist and a light gray grabber, in lists and in the queue
+        cacheIconImage.tintColor = UIColor.secondaryLabelColor
+        artistLabel.textColor = UIColor.secondaryLabelColor
+        reorderLabel?.textColor = UIColor(white: 0.75, alpha: 1)
         
         if playable.isCached {
             cacheIconImage.isHidden = false

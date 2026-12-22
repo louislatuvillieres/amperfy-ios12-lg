@@ -557,14 +557,9 @@ class PlayerView: UIView {
             rootView?.popupItem.subtitle = ""
             lastDisplayedPlayable = nil
         }
-        switch player.playerMode {
-        case .music:
-            repeatButton.isHidden = false
-            shuffleButton.isHidden = false
-        case .podcast:
-            repeatButton.isHidden = true
-            shuffleButton.isHidden = true
-        }
+        // Shuffle and repeat live in the queue's "Up Next" header, like Apple Music
+        repeatButton.isHidden = true
+        shuffleButton.isHidden = true
     }
     
     func refreshArtwork() {
@@ -659,13 +654,15 @@ class PlayerView: UIView {
     }
     
     func refreshDisplayPlaylistButton() {
+        // Queue button: a list icon, pink while the queue is shown
         displayPlaylistButton.imageView?.contentMode = .scaleAspectFit
-        if displayStyle == .compact {
-            displayPlaylistButton.setImage(UIImage.playerStyleCompact, for: .normal)
-        } else {
-            displayPlaylistButton.setImage(UIImage.playerStyleLarge, for: .normal)
-        }
+        displayPlaylistButton.setImage(Self.queueIcon, for: .normal)
+        let isQueueShown = displayStyle == .compact
+        displayPlaylistButton.tintColor = isQueueShown ? .appAccent : Self.trackFilledColor
+        displayPlaylistButton.accessibilityLabel = isQueueShown ? "Hide Queue" : "Show Queue"
     }
+    
+    private static let queueIcon = fitted(UIImage.playlist, in: 24)
     
     func refreshPlayerModeChangeButton() {
         playerModeButton.imageView?.contentMode = .scaleAspectFit

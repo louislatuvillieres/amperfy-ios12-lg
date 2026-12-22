@@ -15,12 +15,8 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     // Arpeggi-style background: the current cover, blurred to near white
     private let backgroundArtworkView = UIImageView()
     private let backgroundBlurView = UIVisualEffectView(effect: UIBlurEffect(style: .extraLight))
-    var sectionViews = [PopupPlayerSectionHeader]()
+    private let sectionViews = PlayerQueueType.allCases.map { _ in QueueSectionHeader() }
     var nextViewSizeDueToDeviceRotation: CGSize?
-    
-    var nextSectionName: String {
-        "Next from: \(player.contextName)"
-    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -52,16 +48,17 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
         tableView.rowHeight = PlayableTableCell.rowHeight
         tableView.backgroundColor = UIColor.clear
         
-        for queueType in PlayerQueueType.allCases {
-            if let sectionView = ViewBuilder<PopupPlayerSectionHeader>.createFromNib(withinFixedFrame: CGRect(x: 0, y: 0, width: view.bounds.size.width, height: LibraryElementDetailTableHeaderView.frameHeight)) {
-                if queueType == .next {
-                    sectionView.display(name: nextSectionName)
-                } else {
-                    sectionView.display(name: queueType.description)
-                }
-                sectionViews.append(sectionView)
-            }
+        sectionViews[PlayerQueueType.user.rawValue].onClear = { [weak self] in self?.clearUserQueue() }
+        let nextHeader = sectionViews[PlayerQueueType.next.rawValue]
+        nextHeader.onShuffle = { [weak self] in
+            self?.player.toggleShuffle()
+            self?.scrollToNextPlayingRow()
         }
+        nextHeader.onRepeat = { [weak self] in
+            guard let self = self else { return }
+            self.player.setRepeatMode(self.player.repeatMode.nextMode)
+        }
+        refreshSectionHeaders()
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -84,9 +81,28 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     }
 
     func reloadData() {
-        let nextSectionView = sectionViews[2]
-        nextSectionView.display(name: nextSectionName)
+        refreshSectionHeaders()
         tableView.reloadData()
+    }
+    
+    /// Apple Music queue headers: History, Playing Next (with Clear), Up Next from the context (with Shuffle and Repeat)
+    func refreshSectionHeaders() {
+        sectionViews[PlayerQueueType.prev.rawValue].display(title: "History")
+        sectionViews[PlayerQueueType.user.rawValue].display(title: "Playing Next", showsClear: true)
+        let contextName = player.contextName
+        sectionViews[PlayerQueueType.next.rawValue].display(
+            title: "Up Next",
+            subtitle: contextName.isEmpty ? nil : "From \(contextName)",
+            shuffle: player.isShuffle,
+            repeatMode: player.repeatMode)
+    }
+    
+    private func isSectionHidden(_ section: Int) -> Bool {
+        switch PlayerQueueType(rawValue: section) {
+        case .some(.prev): return player.prevQueue.isEmpty
+        case .some(.user): return player.userQueue.isEmpty
+        default: return false
+        }
     }
 
     func convertCellViewToPlayerIndex(cell: PlayableTableCell) -> PlayerIndex? {
@@ -179,22 +195,19 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     }
 
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
-        refreshUserQueueSectionHeader()
-        return sectionViews[section]
+        return isSectionHidden(section) ? nil : sectionViews[section]
     }
     
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        if section == 1, player.userQueue.isEmpty {
-            return CGFloat.leastNormalMagnitude
-        }
-        return PopupPlayerSectionHeader.frameHeight
+        return isSectionHidden(section) ? CGFloat.leastNormalMagnitude : sectionViews[section].height
     }
     
-     func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
-         if section == 1, player.userQueue.isEmpty {
-             return CGFloat.leastNormalMagnitude
-         }
-         return CommonScreenOperations.tableSectionHeightFooter
+    func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
+        return nil
+    }
+    
+    func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
+        return isSectionHidden(section) ? CGFloat.leastNormalMagnitude : 8
     }
 
     
@@ -212,6 +225,8 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
         guard let playerIndex = PlayerIndex.create(from: indexPath) else { return cell }
         let playable = player.getPlayable(at: playerIndex)
         cell.backgroundColor = UIColor.clear
+        // Played songs stay visible but faded, like Apple Music's history
+        cell.contentView.alpha = indexPath.section == PlayerQueueType.prev.rawValue ? 0.5 : 1
         cell.display(
             playable: playable,
             playContextCb: {(_) in PlayContext()},
@@ -226,8 +241,8 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
             guard let playerIndex = PlayerIndex.create(from: indexPath) else { return }
             player.removePlayable(at: playerIndex)
             tableView.deleteRows(at: [indexPath], with: .fade)
-            if indexPath.section == 1 {
-                refreshUserQueueSectionHeader()
+            if isSectionHidden(indexPath.section) {
+                tableView.reloadSections(IndexSet(integer: indexPath.section), with: .fade)
             }
         }
     }
@@ -239,19 +254,9 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
             let toPlayerIndex = PlayerIndex.create(from: to)
         else { return }
         player.movePlayable(from: fromPlayerIndex, to: toPlayerIndex)
-        if fromIndexPath.section == 1 || to.section == 1 {
-            refreshUserQueueSectionHeader()
-        }
-    }
-    
-    func refreshUserQueueSectionHeader() {
-        let userQueueSectionView = sectionViews[1]
-        if player.userQueue.isEmpty {
-            userQueueSectionView.hide()
-        } else {
-            userQueueSectionView.display(name: PlayerQueueType.user.description, buttonTitle: "Clear") {
-                self.clearUserQueue()
-            }
+        if fromIndexPath.section != to.section {
+            // A section may have emptied or filled up: refresh its header once the move animation is done
+            DispatchQueue.main.async { self.tableView.reloadData() }
         }
     }
     
@@ -264,7 +269,7 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
         tableView.deleteRows(at: indexPaths, with: .fade)
         appDelegate.player.clearUserQueue()
         tableView.endUpdates()
-        refreshUserQueueSectionHeader()
+        tableView.reloadSections(IndexSet(integer: 1), with: .fade)
         playerView?.refreshPlayer()
     }
 
@@ -309,9 +314,11 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
 
 extension PopupPlayerVC: MusicPlayable {
     func didShuffleChange() {
+        refreshSectionHeaders()
     }
     
     func didRepeatChange() {
+        refreshSectionHeaders()
     }
     
 
@@ -348,4 +355,98 @@ extension PopupPlayerVC: MusicPlayable {
         })
     }
 
+}
+
+/// Queue section header: bold title, optional gray subtitle, and either a Clear button or Shuffle/Repeat pills
+class QueueSectionHeader: UIView {
+    
+    var onClear: (() -> Void)?
+    var onShuffle: (() -> Void)?
+    var onRepeat: (() -> Void)?
+    
+    private let titleLabel = UILabel()
+    private let subtitleLabel = UILabel()
+    private let clearButton = UIButton(type: .system)
+    private let shuffleButton = UIButton(type: .custom)
+    private let repeatButton = UIButton(type: .custom)
+    private static let pillSize = CGSize(width: 48, height: 30)
+    
+    var height: CGFloat {
+        return subtitleLabel.isHidden ? 48 : 66
+    }
+    
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 48))
+        titleLabel.font = UIFont.systemFont(ofSize: 20, weight: .bold)
+        titleLabel.textColor = .labelColor
+        subtitleLabel.font = UIFont.systemFont(ofSize: 13)
+        subtitleLabel.textColor = .secondaryLabelColor
+        clearButton.setTitle("Clear", for: .normal)
+        clearButton.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        clearButton.tintColor = .appAccent
+        clearButton.addTarget(self, action: #selector(clearPressed), for: .touchUpInside)
+        shuffleButton.addTarget(self, action: #selector(shufflePressed), for: .touchUpInside)
+        repeatButton.addTarget(self, action: #selector(repeatPressed), for: .touchUpInside)
+        shuffleButton.accessibilityLabel = "Shuffle"
+        repeatButton.accessibilityLabel = "Repeat"
+        [shuffleButton, repeatButton].forEach {
+            $0.layer.cornerRadius = 8
+            $0.imageView?.contentMode = .scaleAspectFit
+            $0.imageEdgeInsets = UIEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
+        }
+        repeatButton.titleLabel?.font = UIFont(name: FontAwesomeIcon.fontName, size: 14)
+        [titleLabel, subtitleLabel, clearButton, shuffleButton, repeatButton].forEach { addSubview($0) }
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+    
+    func display(title: String, subtitle: String? = nil, showsClear: Bool = false, shuffle: Bool? = nil, repeatMode: RepeatMode? = nil) {
+        titleLabel.text = title
+        subtitleLabel.text = subtitle
+        subtitleLabel.isHidden = subtitle == nil
+        clearButton.isHidden = !showsClear
+        shuffleButton.isHidden = shuffle == nil
+        repeatButton.isHidden = repeatMode == nil
+        if let shuffle = shuffle {
+            shuffleButton.setImage(UIImage.shuffle.withRenderingMode(.alwaysTemplate), for: .normal)
+            style(pill: shuffleButton, isActive: shuffle)
+            shuffleButton.accessibilityValue = shuffle ? "On" : "Off"
+        }
+        if let repeatMode = repeatMode {
+            let suffix = repeatMode == .single ? " 1" : ""
+            repeatButton.setTitle(FontAwesomeIcon.Redo.asString + suffix, for: .normal)
+            style(pill: repeatButton, isActive: repeatMode != .off)
+            repeatButton.accessibilityValue = repeatMode.description
+        }
+        setNeedsLayout()
+    }
+    
+    private func style(pill: UIButton, isActive: Bool) {
+        pill.backgroundColor = isActive ? .appAccent : UIColor(white: 0, alpha: 0.06)
+        pill.tintColor = isActive ? .white : .appAccent
+        pill.setTitleColor(isActive ? .white : .appAccent, for: .normal)
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let margin = UIView.defaultMarginX
+        let titleTop: CGFloat = 16
+        let pill = Self.pillSize
+        let pillY = titleTop + 12 - pill.height / 2
+        repeatButton.frame = CGRect(x: bounds.width - margin - pill.width, y: pillY, width: pill.width, height: pill.height)
+        shuffleButton.frame = repeatButton.frame.offsetBy(dx: -(pill.width + 8), dy: 0)
+        clearButton.sizeToFit()
+        clearButton.frame = CGRect(x: bounds.width - margin - clearButton.bounds.width, y: pillY, width: clearButton.bounds.width, height: pill.height)
+        var trailing = bounds.width - margin
+        if !shuffleButton.isHidden { trailing = shuffleButton.frame.minX - 8 }
+        else if !clearButton.isHidden { trailing = clearButton.frame.minX - 8 }
+        titleLabel.frame = CGRect(x: margin, y: titleTop, width: max(0, trailing - margin), height: 24)
+        subtitleLabel.frame = CGRect(x: margin, y: titleTop + 26, width: max(0, bounds.width - 2 * margin), height: 18)
+    }
+    
+    @objc private func clearPressed() { onClear?() }
+    @objc private func shufflePressed() { onShuffle?() }
+    @objc private func repeatPressed() { onRepeat?() }
 }
