@@ -582,7 +582,8 @@ class PlayerView: UIView {
                 remainingTimeLabel.text = remainingTime.asShortString()
                 timeSlider.value = Float(player.elapsedTime)
             }
-            rootView?.popupItem.progress = Float(player.elapsedTime / player.duration)
+            // Duration is 0 while a stream loads: 0/0 would be NaN
+            rootView?.popupItem.progress = player.duration > 0 ? Float(player.elapsedTime / player.duration) : 0
         } else {
             elapsedTimeLabel.text = "--:--"
             remainingTimeLabel.text = "--:--"

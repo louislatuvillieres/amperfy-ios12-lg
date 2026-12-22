@@ -72,25 +72,6 @@ public class UserStatistics {
         library.saveContext()
     }
     
-    public func localNotificationCreated() {
-        self.managedObject.localNotificationCreationCount += 1
-        library.saveContext()
-    }
-    
-    public func backgroundFetchPerformed(result: UIBackgroundFetchResult) {
-        switch result {
-        case .newData:
-            self.managedObject.backgroundFetchNewDataCount += 1
-        case .noData:
-            self.managedObject.backgroundFetchNoDataCount += 1
-        case .failed:
-            self.managedObject.backgroundFetchFailedCount += 1
-        @unknown default:
-            break
-        }
-        library.saveContext()
-    }
-    
     public func visited(_ visitedView: ViewToVisit) {
         switch visitedView {
         case .albumDetail:
