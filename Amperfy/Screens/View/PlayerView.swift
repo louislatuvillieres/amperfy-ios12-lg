@@ -414,9 +414,21 @@ class PlayerView: UIView {
         playButton.setTitle(title, for: UIControl.State.normal)
         refreshArtworkScale(animated: true)
         let playItem = UIBarButtonItem(image: buttonImg, style: .plain, target: self, action: #selector(PlayerView.playButtonPushed))
-        let nextImage = player.playerMode == .podcast ? UIImage.skipForward30 : UIImage.forward
+        let nextImage = player.playerMode == .podcast ? Self.popupSkipForward30 : Self.popupForward
         let nextItem = UIBarButtonItem(image: nextImage, style: .plain, target: self, action: #selector(PlayerView.nextButtonPushed))
         rootView?.popupItem.trailingBarButtonItems = [ playItem, nextItem ]
+    }
+    
+    // The forward assets are far larger than play/pause (121 pt wide): bar items show images at their own size
+    private static let popupForward = fitted(UIImage.forward, in: 24)
+    private static let popupSkipForward30 = fitted(UIImage.skipForward30, in: 24)
+    
+    private static func fitted(_ image: UIImage, in side: CGFloat) -> UIImage {
+        let scale = min(side / image.size.width, side / image.size.height, 1)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(.alwaysTemplate)
     }
     
     func fetchSongInfoAndUpdateViews() {
