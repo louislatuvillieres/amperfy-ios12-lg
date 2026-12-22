@@ -75,14 +75,99 @@ class PlayerView: UIView {
         artworkImage.contentMode = .scaleAspectFill
         artworkContainerView.clipsToBounds = false
         artworkContainerView.layer.shadowColor = UIColor.black.cgColor
-        artworkContainerView.layer.shadowOpacity = 0.25
+        artworkContainerView.layer.shadowOpacity = 0.3
         artworkContainerView.layer.shadowRadius = 16
         artworkContainerView.layer.shadowOffset = CGSize(width: 0, height: 8)
+        titleLargeLabel.font = UIFont.systemFont(ofSize: 21, weight: .semibold)
+        artistNameLargeLabel.font = UIFont.systemFont(ofSize: 21)
         artistNameLargeLabel.textColor = .defaultBlue
-        timeSlider.minimumTrackTintColor = UIColor(white: 0.35, alpha: 1)
-        timeSlider.maximumTrackTintColor = UIColor(white: 0.8, alpha: 1)
+        timeSlider.minimumTrackTintColor = Self.trackFilledColor
+        timeSlider.maximumTrackTintColor = Self.trackEmptyColor
+        [elapsedTimeLabel, remainingTimeLabel].forEach {
+            $0?.font = UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+            $0?.textColor = Self.trackFilledColor
+        }
+        [playButton, previousButton, nextButton].forEach {
+            $0?.tintColor = .labelColor
+        }
+        setupVolumeSlider()
         fetchSongInfoAndUpdateViews()
         refreshPlayer()
+    }
+    
+    private static let trackFilledColor = UIColor(white: 0.45, alpha: 1)
+    private static let trackEmptyColor = UIColor(white: 0.82, alpha: 1)
+    private static let largeIconSide: CGFloat = 36
+    
+    /// Apple Music style volume row in the empty space below the controls: speaker, slider, loud speaker
+    private func setupVolumeSlider() {
+        let volumeView = MPVolumeView(frame: .zero)
+        volumeView.showsRouteButton = false
+        volumeView.setVolumeThumbImage(Self.thumbImage(side: 14), for: .normal)
+        volumeView.setMinimumVolumeSliderImage(Self.trackImage(color: Self.trackFilledColor), for: .normal)
+        volumeView.setMaximumVolumeSliderImage(Self.trackImage(color: Self.trackEmptyColor), for: .normal)
+        let quiet = UIImageView(image: Self.speakerImage(waves: 0))
+        let loud = UIImageView(image: Self.speakerImage(waves: 2))
+        [volumeView, quiet, loud].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            ratingPlaceholderView.addSubview($0)
+        }
+        quiet.tintColor = Self.trackFilledColor
+        loud.tintColor = Self.trackFilledColor
+        NSLayoutConstraint.activate([
+            quiet.leadingAnchor.constraint(equalTo: ratingPlaceholderView.leadingAnchor, constant: UIView.defaultMarginX + 4),
+            quiet.centerYAnchor.constraint(equalTo: ratingPlaceholderView.centerYAnchor),
+            loud.trailingAnchor.constraint(equalTo: ratingPlaceholderView.trailingAnchor, constant: -UIView.defaultMarginX - 4),
+            loud.centerYAnchor.constraint(equalTo: ratingPlaceholderView.centerYAnchor),
+            volumeView.leadingAnchor.constraint(equalTo: quiet.trailingAnchor, constant: 12),
+            volumeView.trailingAnchor.constraint(equalTo: loud.leadingAnchor, constant: -12),
+            // MPVolumeView draws its slider at the top of its bounds
+            volumeView.topAnchor.constraint(equalTo: ratingPlaceholderView.topAnchor, constant: 6),
+            volumeView.heightAnchor.constraint(equalToConstant: 29),
+        ])
+    }
+    
+    private static func thumbImage(side: CGFloat) -> UIImage {
+        let size = CGSize(width: side + 6, height: side + 6)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let rect = CGRect(x: 3, y: 2, width: side, height: side)
+            context.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor(white: 0, alpha: 0.3).cgColor)
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: rect).fill()
+        }
+    }
+    
+    private static func trackImage(color: UIColor) -> UIImage {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 5, height: 3)).image { _ in
+            color.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 5, height: 3), cornerRadius: 1.5).fill()
+        }
+        return image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 2))
+    }
+    
+    /// Small speaker glyph drawn in code (no SF Symbols on iOS 12), with 0 to 2 sound waves
+    private static func speakerImage(waves: Int) -> UIImage {
+        let size = CGSize(width: 18, height: 14)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor.black.setFill()
+            UIColor.black.setStroke()
+            let body = UIBezierPath()
+            body.move(to: CGPoint(x: 0, y: 4.5))
+            body.addLine(to: CGPoint(x: 3, y: 4.5))
+            body.addLine(to: CGPoint(x: 7, y: 1))
+            body.addLine(to: CGPoint(x: 7, y: 13))
+            body.addLine(to: CGPoint(x: 3, y: 9.5))
+            body.addLine(to: CGPoint(x: 0, y: 9.5))
+            body.close()
+            body.fill()
+            for wave in 0..<waves {
+                let radius = CGFloat(4 + wave * 4)
+                let arc = UIBezierPath(arcCenter: CGPoint(x: 6, y: 7), radius: radius, startAngle: -.pi / 4, endAngle: .pi / 4, clockwise: true)
+                arc.lineWidth = 1.5
+                arc.lineCapStyle = .round
+                arc.stroke()
+            }
+        }.withRenderingMode(.alwaysTemplate)
     }
     
     @IBAction func playButtonPushed(_ sender: Any) {
@@ -228,8 +313,19 @@ class PlayerView: UIView {
     private func refreshArtworkScale(animated: Bool) {
         let isLarge = displayStyle == .large
         artworkImage.layer.cornerRadius = isLarge ? 12 : 6
-        let transform = (isLarge && !player.isPlaying) ? CGAffineTransform(scaleX: 0.86, y: 0.86) : .identity
+        let isShrunk = isLarge && !player.isPlaying
+        let transform = isShrunk ? CGAffineTransform(scaleX: 0.86, y: 0.86) : .identity
         guard artworkContainerView.transform != transform else { return }
+        // The cover lifts off the page while playing and settles down when paused
+        let shadowOpacity: Float = isShrunk ? 0.1 : 0.3
+        if animated {
+            let fade = CABasicAnimation(keyPath: "shadowOpacity")
+            fade.fromValue = artworkContainerView.layer.shadowOpacity
+            fade.toValue = shadowOpacity
+            fade.duration = 0.4
+            artworkContainerView.layer.add(fade, forKey: "shadowOpacity")
+        }
+        artworkContainerView.layer.shadowOpacity = shadowOpacity
         let apply = { self.artworkContainerView.transform = transform }
         if animated {
             UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.7, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: apply)
@@ -389,29 +485,21 @@ class PlayerView: UIView {
         artistNameCompactLabel.applyAmperfyStyle()
         artistNameLargeLabel.applyAmperfyStyle()
 
-        timeSlider.setUnicolorThumbImage(thumbSize: 10.0, color: .labelColor, for: UIControl.State.normal)
-        timeSlider.setUnicolorThumbImage(thumbSize: 30.0, color: .labelColor, for: UIControl.State.highlighted)
+        timeSlider.setUnicolorThumbImage(thumbSize: 8.0, color: Self.trackFilledColor, for: UIControl.State.normal)
+        timeSlider.setUnicolorThumbImage(thumbSize: 28.0, color: Self.trackFilledColor, for: UIControl.State.highlighted)
     }
     
     // handle dark/light mode change
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        timeSlider.setUnicolorThumbImage(thumbSize: 10.0, color: .labelColor, for: UIControl.State.normal)
-        timeSlider.setUnicolorThumbImage(thumbSize: 30.0, color: .labelColor, for: UIControl.State.highlighted)
+        timeSlider.setUnicolorThumbImage(thumbSize: 8.0, color: Self.trackFilledColor, for: UIControl.State.normal)
+        timeSlider.setUnicolorThumbImage(thumbSize: 28.0, color: Self.trackFilledColor, for: UIControl.State.highlighted)
     }
     
     func refreshPlayButtonTitle() {
-        var title = ""
-        var buttonImg = UIImage()
-        if player.isPlaying {
-            title = FontAwesomeIcon.Pause.asString
-            buttonImg = UIImage.pause
-        } else {
-            title = FontAwesomeIcon.Play.asString
-            buttonImg = UIImage.play
-        }
-        
-        playButton.setTitle(title, for: UIControl.State.normal)
+        let buttonImg = player.isPlaying ? UIImage.pause : UIImage.play
+        playButton.setTitle(nil, for: .normal)
+        playButton.setImage(player.isPlaying ? Self.largePause : Self.largePlay, for: .normal)
         refreshArtworkScale(animated: true)
         let playItem = UIBarButtonItem(image: buttonImg, style: .plain, target: self, action: #selector(PlayerView.playButtonPushed))
         let nextImage = player.playerMode == .podcast ? Self.popupSkipForward30 : Self.popupForward
@@ -422,9 +510,16 @@ class PlayerView: UIView {
     // The forward assets are far larger than play/pause (121 pt wide): bar items show images at their own size
     private static let popupForward = fitted(UIImage.forward, in: 24)
     private static let popupSkipForward30 = fitted(UIImage.skipForward30, in: 24)
+    // Full player: solid glyphs, play/pause a bit taller than previous/next like Apple Music
+    private static let largePlay = fitted(UIImage.play, in: largeIconSide)
+    private static let largePause = fitted(UIImage.pause, in: largeIconSide)
+    private static let largeForward = fitted(UIImage.forward, in: largeIconSide + 6)
+    private static let largeBackward = fitted(UIImage.backward, in: largeIconSide + 6)
+    private static let largeSkipForward30 = fitted(UIImage.skipForward30, in: largeIconSide - 4)
+    private static let largeSkipBackward15 = fitted(UIImage.skipBackward15, in: largeIconSide - 4)
     
     private static func fitted(_ image: UIImage, in side: CGFloat) -> UIImage {
-        let scale = min(side / image.size.width, side / image.size.height, 1)
+        let scale = min(side / image.size.width, side / image.size.height)
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
         return UIGraphicsImageRenderer(size: size).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
@@ -452,7 +547,9 @@ class PlayerView: UIView {
             titleCompactLabel.text = playableInfo.title
             titleLargeLabel.text = playableInfo.title
             artistNameCompactLabel.text = playableInfo.creatorName
-            artistNameLargeLabel.text = playableInfo.creatorName
+            // Apple Music shows "Artist — Album" under the title
+            let albumName = playableInfo.asSong?.album?.name ?? ""
+            artistNameLargeLabel.text = albumName.isEmpty ? playableInfo.creatorName : "\(playableInfo.creatorName) — \(albumName)"
             rootView?.popupItem.title = playableInfo.title
             rootView?.popupItem.subtitle = playableInfo.creatorName
             lastDisplayedPlayable = playableInfo
@@ -533,15 +630,15 @@ class PlayerView: UIView {
     }
     
     func refreshPrevNextButtons() {
-        previousButton.imageView?.contentMode = .scaleAspectFit
-        nextButton.imageView?.contentMode = .scaleAspectFit
+        previousButton.imageView?.contentMode = .center
+        nextButton.imageView?.contentMode = .center
         switch player.playerMode {
         case .music:
-            previousButton.setImage(UIImage.backward, for: .normal)
-            nextButton.setImage(UIImage.forward, for: .normal)
+            previousButton.setImage(Self.largeBackward, for: .normal)
+            nextButton.setImage(Self.largeForward, for: .normal)
         case .podcast:
-            previousButton.setImage(UIImage.skipBackward15, for: .normal)
-            nextButton.setImage(UIImage.skipForward30, for: .normal)
+            previousButton.setImage(Self.largeSkipBackward15, for: .normal)
+            nextButton.setImage(Self.largeSkipForward30, for: .normal)
         }
     }
     
