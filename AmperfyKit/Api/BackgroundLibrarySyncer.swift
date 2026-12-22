@@ -39,8 +39,9 @@ public class BackgroundLibrarySyncer: AbstractBackgroundLibrarySyncer {
     }
     
     private func syncAlbumSongsInBackground() {
+        // Entered before the async hop so stopAndWait() always waits for this run
+        activeDispatchGroup.enter()
         DispatchQueue.global().async {
-            self.activeDispatchGroup.enter()
             os_log("start", log: self.log, type: .info)
             
             if self.isRunning, self.persistentStorage.settings.isOnlineMode, Reachability.isConnectedToNetwork() {
@@ -62,6 +63,11 @@ public class BackgroundLibrarySyncer: AbstractBackgroundLibrarySyncer {
                         return
                     }
                     albumToSync.fetchFromServer(inContext: context, backendApi: self.backendApi, settings: self.persistentStorage.settings, playableDownloadManager: self.playableDownloadManager)
+                    // An invalid response (server down, proxy error page) leaves the album unsynced and available
+                    // (a remote deleted album is marked deleted instead): stop for this session instead of requesting it again in a tight loop
+                    if albumToSync.remoteStatus == .available, !albumToSync.isSongsMetaDataSynced {
+                        self.isRunning = false
+                    }
                 }
                 self.syncSemaphore.wait()
             }
