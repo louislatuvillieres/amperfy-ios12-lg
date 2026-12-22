@@ -112,7 +112,12 @@ class BackendAudioPlayer {
         } else {
             clearPlayer()
         }
-        self.continuePlay()
+        // Offline and not downloaded, or a file that can't be prepared: nothing to play, so don't report playing
+        if player.currentItem != nil {
+            continuePlay()
+        } else {
+            isPlaying = false
+        }
         self.responder?.notifyItemPreparationFinished()
         semaphore.signal()
     }
@@ -124,7 +129,10 @@ class BackendAudioPlayer {
     }
     
     private func insertCachedPlayable(playable: AbstractPlayable) {
-        guard let playableData = cacheProxy.getFile(forPlayable: playable)?.data else { return }
+        guard let playableData = cacheProxy.getFile(forPlayable: playable)?.data else {
+            clearPlayer()
+            return
+        }
         // Writing the temp file fails when the device storage is full
         guard let itemUrl = try? playableData.createLocalUrl(fileName: "curPlayItem.mp3") else {
             clearPlayer()
@@ -138,7 +146,10 @@ class BackendAudioPlayer {
     }
     
     private func insertStreamPlayable(playable: AbstractPlayable) {
-        guard let streamUrl = backendApi.generateUrl(forStreamingPlayable: playable) else { return }
+        guard let streamUrl = backendApi.generateUrl(forStreamingPlayable: playable) else {
+            clearPlayer()
+            return
+        }
         os_log(.default, "Stream item: %s", playable.displayString)
         playType = .stream
         if playable.isSong { userStatistics.playedSong(isPlayedFromCache: false) }

@@ -150,6 +150,8 @@ class BasicTableViewController: UITableViewController {
     
     var appDelegate: AppDelegate!
     let searchController = UISearchController(searchResultsController: nil)
+    /// Grids show several fetched objects per row (no swipe, no row animations): fetched changes reload the table
+    var isGrid = false
     
     var noAnimationAtNextDataChange = false
     var swipeDisplaySettings = SwipeDisplaySettings()
@@ -264,14 +266,20 @@ class BasicTableViewController: UITableViewController {
 extension BasicTableViewController: NSFetchedResultsControllerDelegate {
     
     func controllerWillChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+        guard !isGrid else { return }
         tableView.beginUpdates()
     }
     
     func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+        guard !isGrid else {
+            tableView.reloadData()
+            return
+        }
         tableView.endUpdates()
     }
     
     func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange anObject: Any, at indexPath: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?) {
+        guard !isGrid else { return }
         self.applyChangesFromFetchedResultsController(at: indexPath, for: type, newIndexPath: newIndexPath)
     }
 
@@ -311,6 +319,7 @@ extension BasicTableViewController: NSFetchedResultsControllerDelegate {
     }
     
     func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange sectionInfo: NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType) {
+        guard !isGrid else { return }
         let indexSet = IndexSet(integer: sectionIndex)
         switch type {
         case .insert:

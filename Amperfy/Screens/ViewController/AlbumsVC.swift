@@ -12,6 +12,7 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
     
     override func viewDidLoad() {
         super.viewDidLoad()
+        isGrid = true
         appDelegate.userStatistics.visited(.albums)
         
         change(sortType: appDelegate.persistentStorage.settings.albumsSortSetting)
@@ -102,29 +103,6 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
     
     override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
         return AlbumGrid.rowHeight(forWidth: tableView.bounds.width) + AlbumGrid.spacing
-    }
-    
-    // Swipe actions act on one album: a grid row holds two, so album actions stay in the album detail
-    override func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        return nil
-    }
-    
-    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        return nil
-    }
-    
-    // Fetched results index paths are per album, not per grid row: reload instead of animating row changes
-    override func controllerWillChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
-    }
-    
-    override func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange anObject: Any, at indexPath: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?) {
-    }
-    
-    override func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange sectionInfo: NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType) {
-    }
-    
-    override func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
-        tableView.reloadData()
     }
     
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {

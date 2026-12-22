@@ -206,7 +206,8 @@ class AlbumGridRowCell: UITableViewCell {
     
     override func layoutSubviews() {
         super.layoutSubviews()
-        let width = AlbumGrid.itemWidth(forWidth: contentView.bounds.width)
+        // Cell width, as heightForRowAt uses: the 20pt margin leaves room for the A-Z index bar
+        let width = AlbumGrid.itemWidth(forWidth: bounds.width)
         let height = width + AlbumGrid.labelsHeight
         tiles[0].frame = CGRect(x: AlbumGrid.margin, y: 0, width: width, height: height)
         tiles[1].frame = CGRect(x: AlbumGrid.margin + width + AlbumGrid.spacing, y: 0, width: width, height: height)
@@ -274,6 +275,8 @@ class DetailHeaderView: UIView {
         nameTextField.borderStyle = .roundedRect
         nameTextField.clearButtonMode = .whileEditing
         nameTextField.isHidden = true
+        nameTextField.returnKeyType = .done
+        nameTextField.addTarget(nameTextField, action: #selector(UIResponder.resignFirstResponder), for: .editingDidEndOnExit)
         subtitleButton.titleLabel?.font = UIFont.systemFont(ofSize: 20)
         subtitleButton.titleLabel?.lineBreakMode = .byTruncatingTail
         subtitleButton.tintColor = .appAccent

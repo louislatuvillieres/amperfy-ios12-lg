@@ -424,12 +424,15 @@ class LibraryEntityDetailVC: UIViewController {
                     let syncer = appDelegate.backendApi.createLibrarySyncer()
                     let playlistAsync = playlist.getManagedObject(in: context, library: syncLibrary)
                     syncer.syncUpload(playlistToDelete: playlistAsync)
-                }
-                appDelegate.library.deletePlaylist(playlist)
-                appDelegate.library.saveContext()
-                // The detail of a deleted playlist has nothing left to show
-                if rootView is PlaylistDetailVC {
-                    rootView?.navigationController?.popViewController(animated: true)
+                    // Delete locally only once the upload has read the playlist: a deleted object can't be faulted in
+                    DispatchQueue.main.async {
+                        appDelegate.library.deletePlaylist(playlist)
+                        appDelegate.library.saveContext()
+                        // The detail of a deleted playlist has nothing left to show
+                        if rootView is PlaylistDetailVC {
+                            rootView?.navigationController?.popViewController(animated: true)
+                        }
+                    }
                 }
             })
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))

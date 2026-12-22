@@ -226,19 +226,26 @@ class ArtistDetailVC: BasicTableViewController {
     
     override func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
         guard controller !== albumsFetchedResultsController.fetchResultsController else {
-            tableView.reloadSections(IndexSet(integer: LibraryElement.Album.rawValue - 2), with: .none)
+            // Wait until a running song update batch has ended before touching the table
+            DispatchQueue.main.async { self.refreshAlbumCarousel() }
             return
         }
         super.controllerDidChangeContent(controller)
     }
     
+    private func refreshAlbumCarousel() {
+        let section = LibraryElement.Album.rawValue - 2
+        // Same row count: refill the visible carousel; the row appears or disappears: full reload
+        if tableView.numberOfRows(inSection: section) == self.tableView(tableView, numberOfRowsInSection: section) {
+            (tableView.cellForRow(at: IndexPath(row: 0, section: section)) as? AlbumCarouselCell)?.albums = albums
+        } else {
+            tableView.reloadData()
+        }
+    }
+    
     @objc private func optionsPressed() {
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred()
         guard let artist = self.artist else { return }
-        let detailVC = LibraryEntityDetailVC()
-        detailVC.display(container: artist, on: self)
-        present(detailVC, animated: true)
+        showEntityMenu(for: artist)
     }
     
 }
