@@ -95,13 +95,6 @@ class GenreDetailVC: BasicTableViewController {
         return albumsFetchedResultsController.fetchedObjects?.map { Album(managedObject: $0) } ?? []
     }
     
-    private func showMenu(for album: Album) {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        let detailVC = LibraryEntityDetailVC()
-        detailVC.display(container: album, on: self)
-        present(detailVC, animated: true)
-    }
-    
     func convertIndexPathToPlayContext(songIndexPath: IndexPath) -> PlayContext? {
         guard let songs = self.songsFetchedResultsController.getContextSongs(onlyCachedSongs: self.appDelegate.persistentStorage.settings.isOfflineMode)
         else { return nil }
@@ -161,7 +154,7 @@ class GenreDetailVC: BasicTableViewController {
             let cell = tableView.dequeueReusableCell(withIdentifier: AlbumCarouselCell.reuseId, for: indexPath) as! AlbumCarouselCell
             cell.albums = albums
             cell.onSelect = { [weak self] album in self?.performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album) }
-            cell.onMenu = { [weak self] album in self?.showMenu(for: album) }
+            cell.onMenu = { [weak self] album in self?.showEntityMenu(for: album) }
             return cell
         case LibraryElement.Song.rawValue:
             let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)

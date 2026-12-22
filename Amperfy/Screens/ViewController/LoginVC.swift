@@ -17,6 +17,8 @@ class LoginVC: UIViewController {
     @IBOutlet weak var usernameTF: UITextField!
     @IBOutlet weak var passwordTF: UITextField!
     @IBOutlet weak var apiSelectorButton: BasicButton!
+    @IBOutlet weak var loginButton: BasicButton!
+    @IBOutlet weak var titleLabel: UILabel!
     
     @IBAction func serverUrlActionPressed() {
         serverUrlTF.resignFirstResponder()
@@ -106,7 +108,47 @@ class LoginVC: UIViewController {
         super.viewDidLoad()
         appDelegate = (UIApplication.shared.delegate as! AppDelegate)
         backendApi = appDelegate.backendApi
+        applyStyle()
         updateApiSelectorText()
+    }
+    
+    /// Apple Music style: white background, app icon, bold title, rounded gray fields, pink pill button
+    private func applyStyle() {
+        view.backgroundColor = .backgroundColor
+        view.tintColor = .appAccent
+        view.subviews.compactMap { $0 as? UILabel }.forEach { $0.textColor = .secondaryLabelColor }
+        titleLabel.textColor = .labelColor
+        
+        for field in [serverUrlTF, usernameTF, passwordTF] {
+            guard let field = field else { continue }
+            field.borderStyle = .none
+            field.backgroundColor = UIColor(white: 0.94, alpha: 1)
+            field.textColor = .labelColor
+            field.font = UIFont.systemFont(ofSize: 15)
+            field.layer.cornerRadius = 10
+            field.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 1))
+            field.leftViewMode = .always
+        }
+        
+        loginButton.backgroundColor = .appAccent
+        loginButton.layer.cornerRadius = 25
+        loginButton.setAttributedTitle(NSAttributedString(string: "Log In", attributes: [
+            .font: UIFont.systemFont(ofSize: 17, weight: .semibold),
+            .foregroundColor: UIColor.white
+        ]), for: .normal)
+        
+        let iconView = UIImageView(image: UIImage(named: "LaunchLogo"))
+        iconView.contentMode = .scaleAspectFill
+        iconView.layer.cornerRadius = 18
+        iconView.layer.masksToBounds = true
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(iconView)
+        NSLayoutConstraint.activate([
+            iconView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            iconView.bottomAnchor.constraint(equalTo: titleLabel.topAnchor, constant: -16),
+            iconView.widthAnchor.constraint(equalToConstant: 80),
+            iconView.heightAnchor.constraint(equalToConstant: 80)
+        ])
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -121,13 +163,13 @@ class LoginVC: UIViewController {
         text.append( NSMutableAttributedString(string: "\(selectedApiType.selectorDescription) ",
             attributes: [
                 NSAttributedString.Key.font: UIFont.systemFont(ofSize: 17.0),
-                NSAttributedString.Key.foregroundColor: UIColor.white
+                NSAttributedString.Key.foregroundColor: UIColor.labelColor
             ]
         ) )
         text.append( NSMutableAttributedString(string: FontAwesomeIcon.SortDown.asString,
             attributes: [
                 NSAttributedString.Key.font: UIFont(name: FontAwesomeIcon.fontName,size: 17)!,
-                NSAttributedString.Key.foregroundColor: UIColor.white
+                NSAttributedString.Key.foregroundColor: UIColor.labelColor
             ]
         ) )
         apiSelectorButton.setAttributedTitle(text, for: .normal)

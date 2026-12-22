@@ -16,18 +16,17 @@ enum AlbumGrid {
     }
 }
 
-/// One album: rounded cover, bold title, gray artist
+/// One album or playlist: rounded cover (a mosaic for playlists), bold title, gray subtitle
 class AlbumTileView: UIControl {
     
-    private let artworkImage = LibraryEntityImage(frame: .zero)
+    private let artworkImage = EntityImageView(frame: CGRect(x: 0, y: 0, width: 150, height: 150))
     private let titleLabel = UILabel()
     private let artistLabel = UILabel()
-    private(set) var album: Album?
+    private(set) var container: PlayableContainable?
+    var album: Album? { return container as? Album }
     
     override init(frame: CGRect) {
         super.init(frame: frame)
-        artworkImage.contentMode = .scaleAspectFill
-        artworkImage.layer.cornerRadius = 8
         titleLabel.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
         titleLabel.textColor = .labelColor
         artistLabel.font = UIFont.systemFont(ofSize: 13)
@@ -45,19 +44,27 @@ class AlbumTileView: UIControl {
     }
     
     func display(album: Album?) {
-        self.album = album
-        isHidden = album == nil
-        guard let album = album else { return }
-        artworkImage.displayAndUpdate(entity: album)
-        titleLabel.text = album.name
-        artistLabel.text = album.subtitle
-        accessibilityLabel = [album.name, album.subtitle].compactMap { $0 }.joined(separator: ", ")
+        display(container: album, subtitle: album?.subtitle)
+    }
+    
+    func display(container: PlayableContainable?, subtitle: String?) {
+        self.container = container
+        isHidden = container == nil
+        guard let container = container else { return }
+        artworkImage.display(container: container)
+        titleLabel.text = container.name
+        artistLabel.text = subtitle
+        accessibilityLabel = [container.name, subtitle].compactMap { $0 }.joined(separator: ", ")
+        setNeedsLayout()
     }
     
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = bounds.width
         artworkImage.frame = CGRect(x: 0, y: 0, width: width, height: width)
+        // EntityImageView sets a small radius when it displays: apply ours afterwards
+        artworkImage.layer.cornerRadius = 8
+        artworkImage.layer.masksToBounds = true
         titleLabel.frame = CGRect(x: 0, y: width + 6, width: width, height: 19)
         artistLabel.frame = CGRect(x: 0, y: width + 25, width: width, height: 17)
     }
@@ -173,14 +180,17 @@ class RecentAlbumCell: UICollectionViewCell {
 class AlbumGridRowCell: UITableViewCell {
     
     static let reuseId = "AlbumGridRowCell"
-    private let tiles = [AlbumTileView(frame: .zero), AlbumTileView(frame: .zero)]
-    var onSelect: ((Album) -> Void)?
+    let tiles = [AlbumTileView(frame: .zero), AlbumTileView(frame: .zero)]
+    var onSelect: ((PlayableContainable) -> Void)?
+    /// Long press on a tile: the "…" menu
+    var onMenu: ((PlayableContainable) -> Void)?
     
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
         tiles.forEach {
             $0.addTarget(self, action: #selector(tilePressed(_:)), for: .touchUpInside)
+            $0.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(tileLongPressed(_:))))
             contentView.addSubview($0)
         }
     }
@@ -203,8 +213,13 @@ class AlbumGridRowCell: UITableViewCell {
     }
     
     @objc private func tilePressed(_ tile: AlbumTileView) {
-        guard let album = tile.album else { return }
-        onSelect?(album)
+        guard let container = tile.container else { return }
+        onSelect?(container)
+    }
+    
+    @objc private func tileLongPressed(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, let container = (gesture.view as? AlbumTileView)?.container else { return }
+        onMenu?(container)
     }
 }
 

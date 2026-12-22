@@ -89,13 +89,6 @@ class ArtistDetailVC: BasicTableViewController {
         performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album)
     }
     
-    private func showMenu(for album: Album) {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        let detailVC = LibraryEntityDetailVC()
-        detailVC.display(container: album, on: self)
-        present(detailVC, animated: true)
-    }
-    
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         defer { albumToScrollTo = nil }
@@ -153,7 +146,7 @@ class ArtistDetailVC: BasicTableViewController {
             let cell = tableView.dequeueReusableCell(withIdentifier: AlbumCarouselCell.reuseId, for: indexPath) as! AlbumCarouselCell
             cell.albums = albums
             cell.onSelect = { [weak self] album in self?.showAlbum(album) }
-            cell.onMenu = { [weak self] album in self?.showMenu(for: album) }
+            cell.onMenu = { [weak self] album in self?.showEntityMenu(for: album) }
             return cell
         case LibraryElement.Song.rawValue:
             let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)

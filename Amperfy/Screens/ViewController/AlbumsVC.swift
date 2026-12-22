@@ -94,8 +94,9 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
         let right: Album? = leftIndex + 1 < paths.count ? fetchedResultsController.getWrappedEntity(at: paths[leftIndex + 1]) : nil
         cell.display(left: left, right: right)
         cell.onSelect = { [weak self] album in
-            self?.performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album)
+            self?.performSegue(withIdentifier: Segues.toAlbumDetail.rawValue, sender: album as? Album)
         }
+        cell.onMenu = { [weak self] album in self?.showEntityMenu(for: album) }
         return cell
     }
     

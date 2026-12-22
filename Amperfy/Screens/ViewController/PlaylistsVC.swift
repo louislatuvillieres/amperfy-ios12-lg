@@ -16,22 +16,12 @@ class PlaylistsVC: SingleFetchedResultsTableViewController<PlaylistMO> {
 
         let searchTiles: [String]? = appDelegate.backendProxy.selectedApi == .subsonic ? ["All", "Cached"] : nil
         configureSearchController(placeholder: "Search in \"Playlists\"", scopeButtonTitles: searchTiles)
-        tableView.register(nibName: PlaylistTableCell.typeName)
-        tableView.rowHeight = PlaylistTableCell.rowHeight
+        tableView.register(AlbumGridRowCell.self, forCellReuseIdentifier: AlbumGridRowCell.reuseId)
+        tableView.separatorStyle = .none
         
         optionsButton = UIBarButtonItem(image: UIImage.sort, style: .plain, target: self, action: #selector(optionsPressed))
         navigationItem.rightBarButtonItem = optionsButton
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
-        
-        containableAtIndexPathCallback = { (indexPath) in
-            return self.fetchedResultsController.getWrappedEntity(at: indexPath)
-        }
-        swipeCallback = { (indexPath, completionHandler) in
-            let playlist = self.fetchedResultsController.getWrappedEntity(at: indexPath)
-            playlist.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
-                completionHandler(SwipeActionContext(containable: playlist))
-            }
-        }
     }
     
     func change(sortType: PlaylistSortType) {
@@ -39,7 +29,7 @@ class PlaylistsVC: SingleFetchedResultsTableViewController<PlaylistMO> {
         appDelegate.persistentStorage.settings.playlistsSortSetting = sortType
         singleFetchedResultsController?.clearResults()
         tableView.reloadData()
-        fetchedResultsController = PlaylistFetchedResultsController(managedObjectContext: appDelegate.persistentStorage.context, sortType: sortType, isGroupedInAlphabeticSections: sortType == .name)
+        fetchedResultsController = PlaylistFetchedResultsController(managedObjectContext: appDelegate.persistentStorage.context, sortType: sortType, isGroupedInAlphabeticSections: false)
         singleFetchedResultsController = fetchedResultsController
         tableView.reloadData()
     }
@@ -55,31 +45,63 @@ class PlaylistsVC: SingleFetchedResultsTableViewController<PlaylistMO> {
         }
     }
 
+    // Grid: one section, each table row shows two playlists
+    private var playlistCount: Int {
+        return fetchedResultsController?.fetchedObjects?.count ?? 0
+    }
+    
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return (playlistCount + 1) / 2
+    }
+    
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        return nil
+    }
+    
+    override func sectionIndexTitles(for tableView: UITableView) -> [String]? {
+        return nil
+    }
+    
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell: PlaylistTableCell = dequeueCell(for: tableView, at: indexPath)
-        let playlist = fetchedResultsController.getWrappedEntity(at: indexPath)
-        cell.display(playlist: playlist, rootView: self)
+        let cell = tableView.dequeueReusableCell(withIdentifier: AlbumGridRowCell.reuseId, for: indexPath) as! AlbumGridRowCell
+        let leftIndex = indexPath.row * 2
+        for (offset, tile) in cell.tiles.enumerated() {
+            let index = leftIndex + offset
+            let playlist: Playlist? = index < playlistCount ? fetchedResultsController.getWrappedEntity(at: IndexPath(row: index, section: 0)) : nil
+            tile.display(container: playlist, subtitle: playlist?.info(for: appDelegate.backendProxy.selectedApi, type: .short))
+        }
+        cell.onSelect = { [weak self] playlist in
+            self?.performSegue(withIdentifier: Segues.toPlaylistDetail.rawValue, sender: playlist as? Playlist)
+        }
+        cell.onMenu = { [weak self] playlist in self?.showEntityMenu(for: playlist) }
         return cell
     }
     
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        let playlist = fetchedResultsController.getWrappedEntity(at: indexPath)
-        performSegue(withIdentifier: Segues.toPlaylistDetail.rawValue, sender: playlist)
+    override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
+        return AlbumGrid.rowHeight(forWidth: tableView.bounds.width) + AlbumGrid.spacing
     }
-
-    // Override to support editing the table view.
-    override func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
-        if editingStyle == .delete {
-            let playlist = fetchedResultsController.getWrappedEntity(at: indexPath)
-            appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
-                let syncLibrary = LibraryStorage(context: context)
-                let syncer = self.appDelegate.backendApi.createLibrarySyncer()
-                let playlistAsync = playlist.getManagedObject(in: context, library: syncLibrary)
-                syncer.syncUpload(playlistToDelete: playlistAsync)
-            }
-            appDelegate.library.deletePlaylist(playlist)
-            appDelegate.library.saveContext()
-        }
+    
+    // A grid row holds two playlists: playlist actions live in the long press menu
+    override func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        return nil
+    }
+    
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        return nil
+    }
+    
+    // Fetched results index paths are per playlist, not per grid row: reload instead of animating row changes
+    override func controllerWillChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+    }
+    
+    override func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange anObject: Any, at indexPath: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?) {
+    }
+    
+    override func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange sectionInfo: NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType) {
+    }
+    
+    override func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
+        tableView.reloadData()
     }
     
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {

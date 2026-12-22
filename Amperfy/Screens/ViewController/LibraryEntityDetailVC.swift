@@ -241,6 +241,9 @@ class LibraryEntityDetailVC: UIViewController {
         if !isOffline, isMusic {
             libraryGroup.append(.action(Action(title: "Add to a Playlist…", image: .playlist, handler: { [unowned self] in self.addToPlaylist() })))
         }
+        if let playlist = container as? Playlist, !isOffline, !playlist.isSmartPlaylist {
+            libraryGroup.append(.action(Action(title: "Delete Playlist", image: .trash, isDestructive: true, handler: { [unowned self] in self.deletePlaylist(playlist) })))
+        }
         
         var navigationGroup = [Item]()
         if song?.album != nil {
@@ -410,6 +413,30 @@ class LibraryEntityDetailVC: UIViewController {
         }
     }
     
+    private func deletePlaylist(_ playlist: Playlist) {
+        let rootView = self.rootView
+        dismiss(animated: true) {
+            let alert = UIAlertController(title: "Delete \"\(playlist.name)\"?", message: "The playlist is also deleted on the server.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { _ in
+                let appDelegate = self.appDelegate!
+                appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+                    let syncLibrary = LibraryStorage(context: context)
+                    let syncer = appDelegate.backendApi.createLibrarySyncer()
+                    let playlistAsync = playlist.getManagedObject(in: context, library: syncLibrary)
+                    syncer.syncUpload(playlistToDelete: playlistAsync)
+                }
+                appDelegate.library.deletePlaylist(playlist)
+                appDelegate.library.saveContext()
+                // The detail of a deleted playlist has nothing left to show
+                if rootView is PlaylistDetailVC {
+                    rootView?.navigationController?.popViewController(animated: true)
+                }
+            })
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+            rootView?.present(alert, animated: true)
+        }
+    }
+    
     private func showArtist() {
         let album = entityContainer as? Album
         guard let artist = (entityContainer as? AbstractPlayable)?.asSong?.artist ?? album?.artist else { return }
@@ -479,5 +506,15 @@ private class MenuRowButton: UIButton {
         didSet {
             backgroundColor = isHighlighted ? UIColor(white: 0.9, alpha: 1) : .backgroundColor
         }
+    }
+}
+
+extension UIViewController {
+    /// Opens the Apple Music style "…" menu for an album, playlist, artist or genre
+    func showEntityMenu(for container: PlayableContainable) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let detailVC = LibraryEntityDetailVC()
+        detailVC.display(container: container, on: self)
+        present(detailVC, animated: true)
     }
 }
