@@ -62,7 +62,7 @@ class SettingsVC: UITableViewController {
         GenreFetchedResultsController.deleteCache()
         PlaylistSelectorFetchedResultsController.deleteCache()
         MusicFolderFetchedResultsController.deleteCache()
-        PodcastFetchedResultsController.deleteCache()
+        PodcastFetchedResultsController.deleteCache() // dormant podcast data may still be cached
     }
     
 }

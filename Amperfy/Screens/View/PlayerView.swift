@@ -91,6 +91,7 @@ class PlayerView: UIView {
             $0?.tintColor = .labelColor
         }
         setupVolumeSlider()
+        playerModeButton.isHidden = true // podcasts are removed from this fork
         fetchSongInfoAndUpdateViews()
         refreshPlayer()
     }
@@ -258,19 +259,15 @@ class PlayerView: UIView {
     
     @IBAction func titleCompactPressed(_ sender: Any) {
         displayAlbumDetail()
-        displayPodcastDetail()
     }
     @IBAction func titleLargePressed(_ sender: Any) {
         displayAlbumDetail()
-        displayPodcastDetail()
     }
     @IBAction func artistNameCompactPressed(_ sender: Any) {
         displayArtistDetail()
-        displayPodcastDetail()
     }
     @IBAction func artistNameLargePressed(_ sender: Any) {
         displayArtistDetail()
-        displayPodcastDetail()
     }
     
     private func displayArtistDetail() {
@@ -287,15 +284,6 @@ class PlayerView: UIView {
             albumDetailVC.album = album
             albumDetailVC.songToScrollTo = song
             rootView?.closePopupPlayerAndDisplayInLibraryTab(vc: albumDetailVC)
-        }
-    }
-    
-    private func displayPodcastDetail() {
-        if let podcastEpisode = lastDisplayedPlayable?.asPodcastEpisode, let podcast = podcastEpisode.podcast {
-            let podcastDetailVC = PodcastDetailVC.instantiateFromAppStoryboard()
-            podcastDetailVC.podcast = podcast
-            podcastDetailVC.episodeToScrollTo = podcastEpisode
-            rootView?.closePopupPlayerAndDisplayInLibraryTab(vc: podcastDetailVC)
         }
     }
     

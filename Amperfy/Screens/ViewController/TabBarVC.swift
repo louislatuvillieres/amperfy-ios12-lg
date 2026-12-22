@@ -39,8 +39,6 @@ class TabBarVC: UITabBarController {
         
         if !appDelegate.persistentStorage.isLibrarySyncInfoReadByUser {
             displaySyncInfo()
-        } else {
-            displayNotificationAuthorization()
         }
     }
     
@@ -79,29 +77,9 @@ class TabBarVC: UITabBarController {
             customAnimation: .rotate,
             onClosePressed: { _ in
                 self.appDelegate.persistentStorage.isLibrarySyncInfoReadByUser = true
-                self.displayNotificationAuthorization()
             }
         )
         appDelegate.display(popup: popupVC)
-    }
-    
-    private func displayNotificationAuthorization() {
-        self.appDelegate.localNotificationManager.executeIfAuthorizationHasNotBeenAskedYet {
-            DispatchQueue.main.async {
-                let popupVC = LibrarySyncPopupVC.instantiateFromAppStoryboard()
-                popupVC.setContent(
-                    topic: "Notifications",
-                    message: "Amperfy can inform you about the latest podcast episodes. If you want to, please authorize Amperfy to send you notifications.",
-                    type: .info,
-                    customIcon: .Bell,
-                    customAnimation: .swing,
-                    onClosePressed: { _ in
-                        self.appDelegate.localNotificationManager.requestAuthorization()
-                    }
-                )
-                self.appDelegate.display(popup: popupVC)
-            }
-        }
     }
 
 }

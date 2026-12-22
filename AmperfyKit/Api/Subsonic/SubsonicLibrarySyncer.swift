@@ -92,13 +92,6 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         subsonicServerApi.requestPlaylists(parserDelegate: playlistParser)
         syncLibrary.saveContext()
         
-        if subsonicServerApi.isPodcastSupported {
-            statusNotifyier?.notifySyncStarted(ofType: .podcast)
-            let podcastParser = SsPodcastParserDelegate(library: syncLibrary, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi, parseNotifier: statusNotifyier)
-            subsonicServerApi.requestPodcasts(parserDelegate: podcastParser)
-            syncLibrary.saveContext()
-        }
-
         syncWave.syncState = .Done
         syncLibrary.saveContext()
         statusNotifyier?.notifySyncFinished()

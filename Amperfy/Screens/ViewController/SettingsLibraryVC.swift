@@ -11,16 +11,12 @@ class SettingsLibraryVC: UITableViewController {
     @IBOutlet weak var albumsCountLabel: UILabel!
     @IBOutlet weak var songsCountLabel: UILabel!
     @IBOutlet weak var playlistsCountLabel: UILabel!
-    @IBOutlet weak var podcastsCountLabel: UILabel!
-    @IBOutlet weak var podcastEpisodesCountLabel: UILabel!
     
     @IBOutlet weak var autoSyncProgressLabel: UILabel!
     
     @IBOutlet weak var autoDownloadLastestSongsSwitch: UISwitch!
-    @IBOutlet weak var autoDownloadLastestPodcastEpisodesSwitch: UISwitch!
     
     @IBOutlet weak var cachedSongsCountLabel: UILabel!
-    @IBOutlet weak var cachedPodcastEpisodesCountLabel: UILabel!
     @IBOutlet weak var cachedCompleteSizeLabel: UILabel!
     
     override func viewDidLoad() {
@@ -29,7 +25,6 @@ class SettingsLibraryVC: UITableViewController {
         appDelegate.userStatistics.visited(.settingsLibrary)
         
         autoDownloadLastestSongsSwitch.isOn = appDelegate.persistentStorage.settings.isAutoDownloadLatestSongsActive
-        autoDownloadLastestPodcastEpisodesSwitch.isOn = appDelegate.persistentStorage.settings.isAutoDownloadLatestPodcastEpisodesActive
         updateValues()
     }
     
@@ -65,18 +60,6 @@ class SettingsLibraryVC: UITableViewController {
                 self.albumsCountLabel.text = String(albumCount)
             }
             
-            let podcastCount = library.podcastCount
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.podcastsCountLabel.text = String(podcastCount)
-            }
-            
-            let podcastEpisodeCount = library.podcastEpisodeCount
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.podcastEpisodesCountLabel.text = String(podcastEpisodeCount)
-            }
-            
             let songCount = library.songCount
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
@@ -98,12 +81,6 @@ class SettingsLibraryVC: UITableViewController {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.cachedSongsCountLabel.text = String(cachedSongCount)
-            }
-            
-            let cachedPodcastEpisodesCount = library.cachedPodcastEpisodeCount
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.cachedPodcastEpisodesCountLabel.text = String(cachedPodcastEpisodesCount)
             }
             
             let completeCacheSize = library.cachedPlayableSizeInByte
@@ -141,10 +118,6 @@ class SettingsLibraryVC: UITableViewController {
     
     @IBAction func autoDownloadLastestSongsSwitchPressed(_ sender: Any) {
         appDelegate.persistentStorage.settings.isAutoDownloadLatestSongsActive = autoDownloadLastestSongsSwitch.isOn
-    }
-    
-    @IBAction func autoDownloadLastestPodcastEpisodesSwitchPressed(_ sender: Any) {
-        appDelegate.persistentStorage.settings.isAutoDownloadLatestPodcastEpisodesActive = autoDownloadLastestPodcastEpisodesSwitch.isOn
     }
     
 }

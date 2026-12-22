@@ -442,16 +442,6 @@ class LibraryEntityDetailVC: UIViewController {
                 } else if let navController = self.rootView?.navigationController {
                     navController.pushViewController(artistDetailVC, animated: true)
                 }
-            } else if let podcast = playable?.asPodcastEpisode?.podcast {
-                self.appDelegate.userStatistics.usedAction(.alertGoToPodcast)
-                let podcastDetailVC = PodcastDetailVC.instantiateFromAppStoryboard()
-                podcastDetailVC.podcast = podcast
-                podcastDetailVC.episodeToScrollTo = playable?.asPodcastEpisode
-                if let popupPlayer = self.rootView as? PopupPlayerVC {
-                    popupPlayer.closePopupPlayerAndDisplayInLibraryTab(vc: podcastDetailVC)
-                } else if let navController = self.rootView?.navigationController {
-                    navController.pushViewController(podcastDetailVC, animated: true)
-                }
             }
         }
     }

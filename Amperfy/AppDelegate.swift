@@ -65,9 +65,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     public lazy var localNotificationManager = {
         return AmperKit.shared.localNotificationManager
     }()
-    public lazy var backgroundFetchTriggeredSyncer = {
-        return AmperKit.shared.backgroundFetchTriggeredSyncer
-    }()
     public lazy var popupDisplaySemaphore = {
         return AmperKit.shared.popupDisplaySemaphore
     }()
@@ -81,10 +78,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         UINavigationBar.appearance().shadowImage = UIImage()
         UINavigationBar.appearance().tintColor = .appAccent
         UITabBar.appearance().tintColor = .appAccent
-    }
-    
-    func configureBackgroundFetch() {
-        UIApplication.shared.setMinimumBackgroundFetchInterval(UIApplication.backgroundFetchIntervalMinimum)
     }
     
     func initEventLogger() {
@@ -104,8 +97,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         }
 
         configureDefaultNavigationBarStyle()
-        configureBackgroundFetch()
-        configureNotificationHandling()
         initEventLogger()
         self.window = MainWindow(frame: UIScreen.main.bounds)
         self.window?.tintColor = .appAccent
@@ -131,6 +122,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         playableDownloadManager.start()
         backgroundLibrarySyncer.start()
         scrobbleSyncer.start()
+        // Podcasts are removed from this fork: never resume in podcast mode
+        if player.playerMode == .podcast {
+            player.setPlayerMode(.music)
+        }
         userStatistics.sessionStarted()
         let initialViewController = TabBarVC.instantiateFromAppStoryboard()
         self.window?.rootViewController = initialViewController
@@ -165,14 +160,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         os_log("applicationWillTerminate", log: self.log, type: .info)
         backgroundLibrarySyncer.stopAndWait()
         library.saveContext()
-    }
-    
-    func application(_ application: UIApplication, performFetchWithCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        os_log("performFetchWithCompletionHandler", log: self.log, type: .info)
-        backgroundFetchTriggeredSyncer.syncAndNotifyPodcastEpisodes() { fetchResult in
-            self.userStatistics.backgroundFetchPerformed(result: fetchResult)
-            completionHandler(fetchResult)
-        }
     }
     
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {

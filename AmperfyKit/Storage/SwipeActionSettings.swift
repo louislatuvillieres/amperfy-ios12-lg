@@ -116,8 +116,13 @@ public struct SwipeActionSettings {
         return combined[2]
     }
     
+    // Podcasts are removed from this fork: their queue actions are never offered
+    private static let removedActions: Set<SwipeActionType> = [.insertPodcastQueue, .appendPodcastQueue]
+    
     public init(leading: [SwipeActionType], trailing: [SwipeActionType]) {
-        let notUsedSet = Set(SwipeActionType.allCases).subtracting(Set(leading)).subtracting(Set(trailing))
+        let leading = leading.filter { !Self.removedActions.contains($0) }
+        let trailing = trailing.filter { !Self.removedActions.contains($0) }
+        let notUsedSet = Set(SwipeActionType.allCases).subtracting(Set(leading)).subtracting(Set(trailing)).subtracting(Self.removedActions)
         combined = [ leading, trailing, Array(notUsedSet) ]
     }
     
@@ -130,8 +135,6 @@ public struct SwipeActionSettings {
             ], trailing: [
                 .appendUserQueue,
                 .insertUserQueue,
-                .appendPodcastQueue,
-                .insertPodcastQueue,
                 .download
         ])
     }
