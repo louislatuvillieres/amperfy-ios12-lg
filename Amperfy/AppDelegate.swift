@@ -114,6 +114,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             return true
         }
         libraryUpdater.performBlockingLibraryUpdatesIfNeeded()
+        libraryUpdater.movePlayableFilesOutOfDatabaseInBackground()
         duplicateEntitiesResolver.start()
         artworkDownloadManager.start()
         playableDownloadManager.start()

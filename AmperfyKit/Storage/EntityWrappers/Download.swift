@@ -13,8 +13,6 @@ public class Download: NSObject {
         }
     }
     
-    public var resumeData: Data? // Will not be saved in CoreData
-    
     public var title: String {
         return element?.displayString ?? ""
     }
@@ -47,14 +45,6 @@ public class Download: NSObject {
     public var isDownloading: Bool {
         get { return startDate != nil && finishDate == nil && errorDate == nil}
         set { newValue ? (startDate = Date()) : (finishDate = Date()) }
-    }
-    public var url: URL {
-        get { return URL(string: urlString)! }
-        set { if managedObject.urlString != newValue.absoluteString { managedObject.urlString = newValue.absoluteString } }
-    }
-    public var urlString: String {
-        get { return managedObject.urlString }
-        set { if managedObject.urlString != newValue { managedObject.urlString = newValue } }
     }
     public var creationDate: Date? {
         get { return managedObject.creationDate }
@@ -103,7 +93,7 @@ public class Download: NSObject {
     }
     public var totalSize: String {
         get { return managedObject.totalSize ?? "" }
-        set { if managedObject.totalSize != newValue { managedObject.totalSize = totalSize } }
+        set { if managedObject.totalSize != newValue { managedObject.totalSize = newValue } }
     }
     public var element: Downloadable? {
         get {

@@ -45,6 +45,7 @@ class MOCK_SongDownloader: DownloadManageable {
     func resetFailedDownloads() {}
     func cancelDownloads() {}
     func start() {}
+    func suspend() {}
     func stopAndWait() {}
 }
 
@@ -105,8 +106,8 @@ class MOCK_DownloadManagerDelegate: DownloadManagerDelegate {
     var requestPredicate: NSPredicate { return NSPredicate.alwaysTrue }
     var parallelDownloadsCount: Int { return 1 }
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL { throw DownloadError.urlInvalid }
-    func validateDownloadedData(download: Download) -> ResponseError? { return nil }
-    func completedDownload(download: Download, context: NSManagedObjectContext) {}
+    func validateDownloadedFile(at fileURL: URL) -> ResponseError? { return nil }
+    func completedDownload(download: Download, fileURL: URL, context: NSManagedObjectContext) throws {}
     func failedDownload(download: Download, context: NSManagedObjectContext) {}
 }
 

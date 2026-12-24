@@ -266,12 +266,6 @@ extension NSObject {
     }
 }
 
-extension NSData {
-    public var sizeInByte: Int64 {
-        return Int64(length)
-    }
-}
-
 extension Data {
     public static func fetch(fromUrlString urlString: String) -> Data? {
         var data: Data? = nil
@@ -283,15 +277,6 @@ extension Data {
             data = dataFromURL
         } catch {}
         return data
-    }
-    public var sizeInByte: Int64 {
-        return Int64(count)
-    }
-    public func createLocalUrl(fileName: String? = nil) throws -> URL {
-        let tempDirectoryURL = NSURL.fileURL(withPath: NSTemporaryDirectory(), isDirectory: true)
-        let url = tempDirectoryURL.appendingPathComponent(fileName ?? UUID().uuidString)
-        try self.write(to: url, options: Data.WritingOptions.atomic)
-        return url
     }
 
     public var html2AttributedString: NSAttributedString? {

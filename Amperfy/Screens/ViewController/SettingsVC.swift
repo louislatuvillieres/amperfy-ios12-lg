@@ -29,7 +29,11 @@ class SettingsVC: UITableViewController {
         if !offlineModeSwitch.isOn {
             appDelegate.backgroundLibrarySyncer.start()
             appDelegate.scrobbleSyncer.start()
+            appDelegate.playableDownloadManager.start()
+            appDelegate.artworkDownloadManager.start()
         } else {
+            appDelegate.playableDownloadManager.suspend()
+            appDelegate.artworkDownloadManager.suspend()
             appDelegate.backgroundLibrarySyncer.stop()
         }
     }

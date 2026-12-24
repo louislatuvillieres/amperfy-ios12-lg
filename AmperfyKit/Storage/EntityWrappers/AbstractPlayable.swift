@@ -5,10 +5,8 @@ import AVFoundation
 
 public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
     /*
-    Avoid direct access to the PlayableFile.
-    Direct access will result in loading the file into memory and
-    it sticks there till the song is removed from memory.
-    This will result in memory overflow for an array of songs.
+    Avoid direct access to the PlayableFile's data.
+    Older versions stored the audio there: reading it loads the whole file into memory.
     */
     public let playableManagedObject: AbstractPlayableMO
 
@@ -124,6 +122,11 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
         "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav", "audio/wave", "audio/aiff", "audio/x-aiff"
     ]
     static let transcodedKiloBitRate = 320
+    
+    /// Size of the streamed file. An estimate for a transcode: the server can't announce that one
+    var expectedDownloadSize: Int {
+        return isOriginalFilePlayable ? size : duration * Self.transcodedKiloBitRate * 1000 / 8
+    }
     
     var isOriginalFilePlayable: Bool {
         guard let contentType = contentType?.lowercased() else { return false }

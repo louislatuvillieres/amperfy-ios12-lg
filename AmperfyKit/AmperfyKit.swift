@@ -75,7 +75,11 @@ public class AmperKit {
         let requestManager = DownloadRequestManager(persistentStorage: persistentStorage, downloadDelegate: dlDelegate)
         let dlManager = DownloadManager(name: "PlayableDownloader", persistentStorage: persistentStorage, requestManager: requestManager, downloadDelegate: dlDelegate, notificationHandler: notificationHandler, eventLogger: eventLogger)
         
+        dlManager.backgroundTransferCount = 50
+        
         let configuration = URLSessionConfiguration.background(withIdentifier: "\(Bundle.main.bundleIdentifier!).PlayableDownloader.background")
+        configuration.timeoutIntervalForRequest = 5 * 60 // a server needs time to start a transcode
+        configuration.timeoutIntervalForResource = 6 * 60 * 60 // default: iOS retries for 7 days and the slot stays taken
         var urlSession = URLSession(configuration: configuration, delegate: dlManager, delegateQueue: nil)
         dlManager.urlSession = urlSession
         
@@ -84,7 +88,7 @@ public class AmperKit {
     public lazy var artworkDownloadManager: DownloadManageable = {
         let dlDelegate = backendApi.createArtworkArtworkDownloadDelegate()
         let requestManager = DownloadRequestManager(persistentStorage: persistentStorage, downloadDelegate: dlDelegate)
-        requestManager.clearAllDownloadsIfAllHaveFinished()
+        requestManager.context.performAndWait { requestManager.clearAllDownloadsIfAllHaveFinished() }
         let dlManager = DownloadManager(name: "ArtworkDownloader", persistentStorage: persistentStorage, requestManager: requestManager, downloadDelegate: dlDelegate, notificationHandler: notificationHandler, eventLogger: eventLogger)
         dlManager.isFailWithPopupError = false
         

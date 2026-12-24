@@ -16,7 +16,6 @@ extension DownloadMO {
     @NSManaged public var progressPercent: Float
     @NSManaged public var startDate: Date?
     @NSManaged public var totalSize: String?
-    @NSManaged public var resumeData: Data?
     @NSManaged public var urlString: String
     @NSManaged public var artwork: ArtworkMO?
     @NSManaged public var playable: AbstractPlayableMO?

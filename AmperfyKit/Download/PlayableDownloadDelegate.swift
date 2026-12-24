@@ -17,28 +17,24 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
     }
     
     private static let minFreeStorageInByte: Int64 = 200 * 1024 * 1024
+    /// API errors are a few hundred bytes of XML: anything bigger is the requested file
+    private static let maxErrorResponseSizeInByte = 64 * 1024
     
     var parallelDownloadsCount: Int {
         return 4
     }
 
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
-        guard let downloadElement = download.element else {
+        guard let playable = download.element as? AbstractPlayable else {
             throw DownloadError.fetchFailed
         }
-        let playableMO = try context.existingObject(with: downloadElement.objectID) as! AbstractPlayableMO
-        let playable = AbstractPlayable(managedObject: playableMO)
         guard !playable.isCached else {
             throw DownloadError.alreadyDownloaded 
         }
-        // Keep room for the database and the system: a full device can't save the downloaded file anyway
+        // Keep room for the database and the system
         if let freeBytes = UIDevice.availableDiskCapacityInByte, freeBytes < Self.minFreeStorageInByte {
             throw DownloadError.notEnoughStorage
         }
-        return try updateDownloadUrl(forPlayable: playable)
-    }
-
-    private func updateDownloadUrl(forPlayable playable: AbstractPlayable) throws -> URL {
         guard Reachability.isConnectedToNetwork() else {
             throw DownloadError.noConnectivity
         }
@@ -48,29 +44,30 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         return url
     }
     
-    func validateDownloadedData(download: Download) -> ResponseError? {
-        guard let data = download.resumeData else {
-            return ResponseError(statusCode: 0, message: "Invalid download")
-        }
+    func validateDownloadedFile(at fileURL: URL) -> ResponseError? {
+        guard let size = fileURL.fileSizeInByte, size <= Self.maxErrorResponseSizeInByte,
+              let data = try? Data(contentsOf: fileURL)
+        else { return nil }
         return backendApi.checkForErrorResponse(inData: data)
     }
 
-    func completedDownload(download: Download, context: NSManagedObjectContext) {
-        guard let data = download.resumeData,
-              let downloadElement = download.element,
-              let playableMO = try? context.existingObject(with: downloadElement.objectID) as? AbstractPlayableMO else {
-            return
+    func completedDownload(download: Download, fileURL: URL, context: NSManagedObjectContext) throws {
+        guard let playable = download.element as? AbstractPlayable else {
+            throw DownloadError.fetchFailed
         }
-		let library = LibraryStorage(context: context)
-        let playableFile = library.createPlayableFile()
-        let owner = AbstractPlayable(managedObject: playableMO)
-        playableFile.info = owner
-        playableFile.data = data
-        artworkExtractor.extractEmbeddedArtwork(library: library, playable: owner, fileData: data)
-        library.saveContext()
+        let storedFileURL = try PlayableFileStore.store(fileAt: fileURL, forId: playable.id)
+        let library = LibraryStorage(context: context)
+        if !playable.isCached {
+            library.createPlayableFile().info = playable
+        }
+        artworkExtractor.extractEmbeddedArtwork(library: library, playable: playable, fileURL: storedFileURL)
     }
     
     func failedDownload(download: Download, context: NSManagedObjectContext) {
+        // The file may be in place already when saving the database failed
+        if let playable = download.element as? AbstractPlayable, !playable.isCached {
+            PlayableFileStore.delete(forId: playable.id)
+        }
     }
     
 }

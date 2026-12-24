@@ -99,8 +99,8 @@ class BackendAudioPlayer {
     
     func requestToPlay(playable: AbstractPlayable) {
         semaphore.wait()
-        if playable.isCached {
-            insertCachedPlayable(playable: playable)
+        if playable.isCached, let fileURL = cacheProxy.getFileURL(forPlayable: playable) {
+            insertCachedPlayable(playable: playable, fileURL: fileURL)
         } else if !isOfflineMode{
             insertStreamPlayable(playable: playable)
             if isAutoCachePlayedItems {
@@ -108,6 +108,9 @@ class BackendAudioPlayer {
             }
         } else {
             clearPlayer()
+            if playable.isCached {
+                eventLogger.info(topic: "Player Info", statusCode: .playerError, message: "The downloaded file of \"\(playable.displayString)\" could not be read. The device storage may be full.", displayPopup: true)
+            }
         }
         // Offline and not downloaded, or a file that can't be prepared: nothing to play, so don't report playing
         if player.currentItem != nil {
@@ -125,23 +128,12 @@ class BackendAudioPlayer {
         player.replaceCurrentItem(with: nil)
     }
     
-    private func insertCachedPlayable(playable: AbstractPlayable) {
-        guard let playableData = cacheProxy.getFile(forPlayable: playable)?.data else {
-            clearPlayer()
-            return
-        }
-        // The stored file is the original or a server transcode: name and announce it by what it really is
-        let format = playableData.audioFileFormat
-        // Writing the temp file fails when the device storage is full
-        guard let itemUrl = try? playableData.createLocalUrl(fileName: "curPlayItem.\(format?.fileExtension ?? "mp3")") else {
-            clearPlayer()
-            eventLogger.info(topic: "Player Info", statusCode: .playerError, message: "\"\(playable.displayString)\" could not be prepared for playback. The device storage may be full.", displayPopup: true)
-            return
-        }
+    private func insertCachedPlayable(playable: AbstractPlayable, fileURL: URL) {
         os_log(.default, "Play item: %s", playable.displayString)
         playType = .cache
         if playable.isSong { userStatistics.playedSong(isPlayedFromCache: true) }
-        insert(playable: playable, withUrl: itemUrl, mimeType: format?.mimeType)
+        // The stored file is the original or a server transcode: announce it by what it really is
+        insert(playable: playable, withUrl: fileURL, mimeType: fileURL.audioFileFormat?.mimeType)
     }
     
     private func insertStreamPlayable(playable: AbstractPlayable) {
@@ -171,9 +163,11 @@ class BackendAudioPlayer {
 
 }
 
+typealias AudioFileFormat = (fileExtension: String, mimeType: String)
+
 extension Data {
     /// Audio format read from the file's first bytes; nil when unknown (AVPlayer then sniffs it itself)
-    var audioFileFormat: (fileExtension: String, mimeType: String)? {
+    var audioFileFormat: AudioFileFormat? {
         guard count >= 12 else { return nil }
         let bytes = [UInt8](prefix(12))
         func ascii(_ range: Range<Int>) -> String { return String(bytes: bytes[range], encoding: .ascii) ?? "" }

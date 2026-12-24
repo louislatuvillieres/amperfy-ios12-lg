@@ -30,6 +30,7 @@ class SettingsLibraryVC: UITableViewController {
     
     
     override func viewWillAppear(_ animated: Bool) {
+        updateCacheSize()
         timer = Timer.scheduledTimer(timeInterval: 1.0, target: self, selector: #selector(updateValues), userInfo: nil, repeats: true)
     }
     
@@ -82,11 +83,15 @@ class SettingsLibraryVC: UITableViewController {
                 guard let self = self else { return }
                 self.cachedSongsCountLabel.text = String(cachedSongCount)
             }
-            
-            let completeCacheSize = library.cachedPlayableSizeInByte
+        }
+    }
+    
+    /// Not part of the timer: it looks at every downloaded file
+    private func updateCacheSize() {
+        appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+            let completeCacheSize = LibraryStorage(context: context).cachedPlayableSizeInByte
             DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.cachedCompleteSizeLabel.text = completeCacheSize.asByteString
+                self?.cachedCompleteSizeLabel.text = completeCacheSize.asByteString
             }
         }
     }
@@ -108,8 +113,8 @@ class SettingsLibraryVC: UITableViewController {
             self.appDelegate.player.stop()
             self.appDelegate.playableDownloadManager.stopAndWait()
             self.appDelegate.library.deleteCompleteSongCache()
-            self.appDelegate.library.saveContext()
             self.appDelegate.playableDownloadManager.start()
+            self.updateCacheSize()
         }))
         alert.addAction(UIAlertAction(title: "No", style: .default , handler: nil))
         alert.pruneNegativeWidthConstraintsToAvoidFalseConstraintWarnings()

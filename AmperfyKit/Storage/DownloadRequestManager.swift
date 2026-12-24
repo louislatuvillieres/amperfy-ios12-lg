@@ -1,173 +1,146 @@
 import Foundation
 import CoreData
 
+/// The download queue in the database. It has its own context, so the main thread is never involved:
+/// call everything from within context.perform or context.performAndWait.
 class DownloadRequestManager {
 
-    private let persistentStorage: PersistentStorage
+    let context: NSManagedObjectContext
     private let downloadDelegate: DownloadManagerDelegate
+    private var library: LibraryStorage { return LibraryStorage(context: context) }
     
     init(persistentStorage: PersistentStorage, downloadDelegate: DownloadManagerDelegate) {
-        self.persistentStorage = persistentStorage
+        self.context = persistentStorage.persistentContainer.newBackgroundContext()
         self.downloadDelegate = downloadDelegate
     }
     
-    func add(object: Downloadable) {
-        persistentStorage.context.perform {
-            let library = LibraryStorage(context: self.persistentStorage.context)
-            self.addLowPrio(object: object, library: library)
-            library.saveContext()
-        }
-    }
+    // MARK: - Add and remove
     
-    func add(objects: [Downloadable]) {
-        persistentStorage.persistentContainer.performBackgroundTask{ context in
-            let library = LibraryStorage(context: context)
-            for (n,object) in objects.enumerated() {
-                self.addLowPrio(object: object, library: library)
-                if (n % 500) == 0 {
-                    library.saveContext()
-                }
+    func add(objectIDs: [NSManagedObjectID], isUrgent: Bool) {
+        for (n, objectID) in objectIDs.enumerated() {
+            guard let element = try? context.existingObject(with: objectID) else { continue }
+            add(element: element, isUrgent: isUrgent)
+            if n % 500 == 499 {
+                library.saveContext()
             }
-            library.saveContext()
         }
-    }
-
-    private func addLowPrio(object: Downloadable, library: LibraryStorage) {
-        let existingDownload = library.getDownload(id: object.uniqueID)
-        
-        if existingDownload == nil {
-            let download = library.createDownload()
-            download.id = object.uniqueID
-            download.element = object
-        } else if let existingDownload = existingDownload, existingDownload.errorDate != nil {
-            existingDownload.reset()
-        }
+        library.saveContext()
     }
     
-    func removeFinishedDownload(for object: Downloadable) {
-        persistentStorage.context.performAndWait {
-            let library = LibraryStorage(context: self.persistentStorage.context)
-            guard let existingDownload = library.getDownload(id: object.uniqueID), existingDownload.finishDate != nil else { return }
-            library.deleteDownload(existingDownload)
-            library.saveContext()
-        }
-    }
+    // The queue is sorted by creation date: dates in January 1970 come first and keep their own order
+    private static let urgentDateLimit = Date(timeIntervalSince1970: 60 * 60 * 24 * 365)
+    private static var urgentDate: Date { return Date(timeIntervalSince1970: Date().timeIntervalSince1970 / 1000) }
     
-    func removeFinishedDownload(for objects: [Downloadable]) {
-        persistentStorage.context.performAndWait {
-            let library = LibraryStorage(context: self.persistentStorage.context)
-            for object in objects {
-                guard let existingDownload = library.getDownload(id: object.uniqueID), existingDownload.finishDate != nil else { continue }
-                library.deleteDownload(existingDownload)
+    private func add(element: NSManagedObject, isUrgent: Bool) {
+        let playableMO = element as? AbstractPlayableMO
+        let artworkMO = element as? ArtworkMO
+        let download: Download
+        if let existingMO = playableMO?.download ?? artworkMO?.download {
+            download = Download(managedObject: existingMO)
+            // Finished, but the file was deleted or never made it to the storage
+            let isFileMissing = download.isFinishedSuccessfully && playableMO != nil && playableMO?.file == nil
+            if download.errorDate != nil || isFileMissing {
+                download.reset()
             }
-            library.saveContext()
+        } else {
+            download = library.createDownload()
+            download.id = element.objectID.uriRepresentation().absoluteString
+            download.managedObject.playable = playableMO
+            download.managedObject.artwork = artworkMO
+        }
+        if isUrgent, download.startDate == nil, download.finishDate == nil, let creationDate = download.creationDate, creationDate > Self.urgentDateLimit {
+            download.creationDate = Self.urgentDate
         }
     }
-
-    func getNextRequestToDownload() -> Download? {
-        var nextDownload: Download?
-        let context = self.persistentStorage.context
-        context.performAndWait {
-            let library = LibraryStorage(context: context)
-            let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.creationDateSortedFetchRequest
-            fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                NSPredicate(format: "%K == nil", #keyPath(DownloadMO.finishDate)),
-                NSPredicate(format: "%K == nil", #keyPath(DownloadMO.errorDate)),
-                NSPredicate(format: "%K == nil", #keyPath(DownloadMO.startDate)),
-                self.downloadDelegate.requestPredicate
-            ])
-            fetchRequest.fetchLimit = 1
-            let downloads = try? context.fetch(fetchRequest)
-            nextDownload = downloads?.lazy.compactMap{ Download(managedObject: $0) }.first
-            nextDownload?.isDownloading = true
-            library.saveContext()
+    
+    func removeFinishedDownloads(objectIDs: [NSManagedObjectID]) {
+        for objectID in objectIDs {
+            let element = try? context.existingObject(with: objectID)
+            guard let downloadMO = (element as? AbstractPlayableMO)?.download ?? (element as? ArtworkMO)?.download,
+                  downloadMO.finishDate != nil
+            else { continue }
+            context.delete(downloadMO)
         }
-        return nextDownload
+        library.saveContext()
     }
     
     func clearFinishedDownloads() {
-        let library = LibraryStorage(context: persistentStorage.context)
-        let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.creationDateSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            self.downloadDelegate.requestPredicate,
-            NSCompoundPredicate(orPredicateWithSubpredicates: [
-                NSPredicate(format: "%K != nil", #keyPath(DownloadMO.finishDate)),
-                NSPredicate(format: "%K != nil", #keyPath(DownloadMO.errorDate)),
-            ])
-        ])
-        let results = try? persistentStorage.context.fetch(fetchRequest)
-        let downloads = results?.compactMap{ Download(managedObject: $0)}
-        downloads?.forEach{ library.deleteDownload($0) }
+        fetch(Self.finishedPredicate).forEach { library.deleteDownload($0) }
         library.saveContext()
-    }
-    
-    var notStartedDownloadCount: Int {
-        let request: NSFetchRequest<DownloadMO> = DownloadMO.creationDateSortedFetchRequest
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            self.downloadDelegate.requestPredicate,
-            NSPredicate(format: "%K == nil", #keyPath(DownloadMO.startDate)),
-        ])
-        return (try? persistentStorage.context.count(for: request)) ?? 0
     }
     
     func clearAllDownloadsIfAllHaveFinished() {
-        if notStartedDownloadCount == 0 {
-            clearAllDownloads()
+        guard fetch(NSPredicate(format: "%K == nil", #keyPath(DownloadMO.startDate))).isEmpty else { return }
+        fetch(nil).forEach { library.deleteDownload($0) }
+        library.saveContext()
+    }
+    
+    // MARK: - Work through the queue
+    
+    private static let finishedPredicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
+        NSPredicate(format: "%K != nil", #keyPath(DownloadMO.finishDate)),
+        NSPredicate(format: "%K != nil", #keyPath(DownloadMO.errorDate))
+    ])
+    private static let unfinishedPredicate = NSCompoundPredicate(notPredicateWithSubpredicate: finishedPredicate)
+    private static let waitingPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+        unfinishedPredicate,
+        NSPredicate(format: "%K == nil", #keyPath(DownloadMO.startDate))
+    ])
+    private static let activePredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+        unfinishedPredicate,
+        NSPredicate(format: "%K != nil", #keyPath(DownloadMO.startDate))
+    ])
+    
+    var activeDownloadCount: Int {
+        return (try? context.count(for: request(Self.activePredicate))) ?? 0
+    }
+    
+    /// Save a started download before asking for the next one: the fetch limit applies to the stored state
+    func nextDownload() -> Download? {
+        return fetch(Self.waitingPredicate, limit: 1).first
+    }
+    
+    /// The identifier a transfer carries as its taskDescription: it survives a relaunch of the app
+    static func identifier(of download: Download) -> String {
+        return download.managedObject.objectID.uriRepresentation().absoluteString
+    }
+    
+    func download(withIdentifier identifier: String?) -> Download? {
+        guard let identifier = identifier, let uri = URL(string: identifier),
+              let objectID = context.persistentStoreCoordinator?.managedObjectID(forURIRepresentation: uri),
+              let downloadMO = try? context.existingObject(with: objectID) as? DownloadMO
+        else { return nil }
+        return Download(managedObject: downloadMO)
+    }
+    
+    /// Back into the queue: started downloads whose transfer is gone (crash, app killed)
+    func requeueActiveDownloads(exceptIdentifiers runningIdentifiers: Set<String> = []) {
+        for download in fetch(Self.activePredicate) where !runningIdentifiers.contains(Self.identifier(of: download)) {
+            download.reset()
         }
-    }
-    
-    func clearAllDownloads() {
-        let library = LibraryStorage(context: persistentStorage.context)
-        let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.creationDateSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            self.downloadDelegate.requestPredicate,
-        ])
-        let results = try? persistentStorage.context.fetch(fetchRequest)
-        let downloads = results?.compactMap{ Download(managedObject: $0)}
-        downloads?.forEach{ library.deleteDownload($0) }
         library.saveContext()
     }
     
-    func resetStartedDownloads() {
-        let library = LibraryStorage(context: persistentStorage.context)
-        let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.creationDateSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(format: "%K == nil", #keyPath(DownloadMO.finishDate)),
-            NSPredicate(format: "%K == nil", #keyPath(DownloadMO.errorDate)),
-            NSPredicate(format: "%K != nil", #keyPath(DownloadMO.startDate)),
-            self.downloadDelegate.requestPredicate
-        ])
-        let results = try? persistentStorage.context.fetch(fetchRequest)
-        let downloads = results?.compactMap{ Download(managedObject: $0) }
-        downloads?.forEach{ $0.startDate = nil }
-        library.saveContext()
-    }
-
     func cancelDownloads() {
-        let library = LibraryStorage(context: persistentStorage.context)
-        let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.creationDateSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(format: "%K == nil", #keyPath(DownloadMO.finishDate)),
-            NSPredicate(format: "%K == nil", #keyPath(DownloadMO.errorDate)),
-            self.downloadDelegate.requestPredicate
-        ])
-        let results = try? persistentStorage.context.fetch(fetchRequest)
-        let downloads = results?.compactMap{ Download(managedObject: $0) }
-        downloads?.forEach{ $0.isCanceled = true }
+        fetch(Self.unfinishedPredicate).forEach { $0.isCanceled = true }
         library.saveContext()
     }
     
     func resetFailedDownloads() {
-        let library = LibraryStorage(context: persistentStorage.context)
-        let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.creationDateSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(format: "%K != nil", #keyPath(DownloadMO.errorDate)),
-            self.downloadDelegate.requestPredicate
-        ])
-        let results = try? persistentStorage.context.fetch(fetchRequest)
-        let downloads = results?.compactMap{ Download(managedObject: $0) }
-        downloads?.forEach{ $0.reset() }
+        fetch(NSPredicate(format: "%K != nil", #keyPath(DownloadMO.errorDate))).forEach { $0.reset() }
         library.saveContext()
+    }
+    
+    private func request(_ predicate: NSPredicate?) -> NSFetchRequest<DownloadMO> {
+        let fetchRequest = DownloadMO.creationDateSortedFetchRequest
+        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [downloadDelegate.requestPredicate, predicate].compactMap { $0 })
+        return fetchRequest
+    }
+    
+    private func fetch(_ predicate: NSPredicate?, limit: Int = 0) -> [Download] {
+        let fetchRequest = request(predicate)
+        fetchRequest.fetchLimit = limit
+        return ((try? context.fetch(fetchRequest)) ?? []).map { Download(managedObject: $0) }
     }
 
 }

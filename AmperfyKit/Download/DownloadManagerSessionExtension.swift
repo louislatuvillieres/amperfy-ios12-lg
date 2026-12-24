@@ -3,83 +3,81 @@ import CoreData
 import os.log
 
 extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
-        
-    func fetch(url: URL, download: Download, context: NSManagedObjectContext) {
-        let library = LibraryStorage(context: context)
-        let task = urlSession.downloadTask(with: url)
-        download.url = url
-        library.saveContext()
-        task.resume()
-    }
     
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard let requestUrl = downloadTask.originalRequest?.url?.absoluteString else { return }
-        
-        var downloadError: DownloadError?
-        var downloadedData: Data?
-        // A proxy error page (e.g. Nginx 502) has a body too: it must not be stored as the file
-        if let statusCode = (downloadTask.response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(statusCode) {
-            downloadError = .fetchFailed
-            os_log("Download failed with HTTP status code: %d", log: self.log, type: .error, statusCode)
-        } else {
-            do {
-                let data = try Data(contentsOf: location)
-                if data.count > 0 {
-                    downloadedData = data
-                } else {
-                    downloadError = .emptyFile
+        let statusCode = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
+        let isEmpty = (location.fileSizeInByte ?? 0) == 0
+        // The file is gone when this method returns, so wait for the context
+        requestManager.context.performAndWait {
+            if let download = unfinishedDownload(of: downloadTask) {
+                switch statusCode {
+                case 200..<300 where isEmpty:
+                    fail(download: download, error: .emptyFile)
+                case 200..<300:
+                    finish(download: download, fileURL: location)
+                case 408, 429, 500...:
+                    os_log("Download failed with HTTP status code: %d", log: log, type: .error, statusCode)
+                    retryLater(download: download)
+                default:
+                    os_log("Download failed with HTTP status code: %d", log: log, type: .error, statusCode)
+                    fail(download: download, error: .fetchFailed)
                 }
-            } catch let error {
-                downloadError = .fetchFailed
-                os_log("Could not get downloaded file from disk: %s", log: self.log, type: .error, error.localizedDescription)
             }
-        }
-
-        self.persistentStorage.context.performAndWait {
-            let library = LibraryStorage(context: self.persistentStorage.context)
-            guard let download = library.getDownload(url: requestUrl) else { return }
-            if let activeError = downloadError {
-                self.finishDownload(download: download, context: self.persistentStorage.context, error: activeError)
-            } else if let data = downloadedData {
-                self.finishDownload(download: download, context: self.persistentStorage.context, data: data)
-            } else {
-                self.finishDownload(download: download, context: self.persistentStorage.context, error: .emptyFile)
-            }
+            startNextDownloads()
+            requestManager.context.reset()
         }
     }
     
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard error != nil, let requestUrl = task.originalRequest?.url?.absoluteString else { return }
-        self.persistentStorage.context.performAndWait {
-            let library = LibraryStorage(context: self.persistentStorage.context)
-            guard let download = library.getDownload(url: requestUrl) else { return }
-            self.finishDownload(download: download, context: self.persistentStorage.context, error: .fetchFailed)
+        reportedProgress[task.taskIdentifier] = nil
+        guard let error = error as NSError? else { return }
+        // Canceled by the app: the queue is already up to date. iOS gives a reason when it canceled the transfer itself.
+        if error.code == NSURLErrorCancelled, error.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] == nil { return }
+        os_log("Download failed: %s", log: log, type: .error, error.localizedDescription)
+        perform {
+            guard let download = self.unfinishedDownload(of: task) else { return }
+            self.retryLater(download: download)
         }
+    }
+    
+    /// Nil when the download was canceled or removed in the meantime
+    private func unfinishedDownload(of task: URLSessionTask) -> Download? {
+        guard let download = requestManager.download(withIdentifier: task.taskDescription),
+              !download.isCanceled, !download.isFinishedSuccessfully
+        else { return nil }
+        return download
     }
     
     func urlSession(_ session: URLSession,
                     downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
-        guard let requestUrl = downloadTask.originalRequest?.url?.absoluteString else { return }
+        // Called for every chunk: only every 10 % reach the database. The end is handled by didFinishDownloadingTo.
+        guard totalBytesWritten != totalBytesExpectedToWrite else { return }
+        // A transcode has no announced size: use the estimate set on the task
+        let expectedBytes = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : downloadTask.countOfBytesClientExpectsToReceive
+        guard expectedBytes > 0 else { return }
+        let progress = min(Float(totalBytesWritten) / Float(expectedBytes), 0.99)
+        guard progress >= (reportedProgress[downloadTask.taskIdentifier] ?? 0.0) + 0.1 else { return }
+        reportedProgress[downloadTask.taskIdentifier] = progress
         
-        self.persistentStorage.persistentContainer.performBackgroundTask() { context in
-            let library = LibraryStorage(context: context)
-            guard let download = library.getDownload(url: requestUrl) else { return }
-            let progress = Float(totalBytesWritten) / Float(totalBytesExpectedToWrite)
-            guard progress > download.progress, (download.progress == 0.0) || (progress > download.progress + 0.1) else { return }
-            download.progress = Float(totalBytesWritten) / Float(totalBytesExpectedToWrite)
-            download.totalSize = ByteCountFormatter.string(fromByteCount: totalBytesExpectedToWrite, countStyle: .file)
-            library.saveContext()
+        perform {
+            guard let download = self.requestManager.download(withIdentifier: downloadTask.taskDescription), download.isDownloading else { return }
+            download.progress = progress
+            download.totalSize = ByteCountFormatter.string(fromByteCount: expectedBytes, countStyle: .file)
+            LibraryStorage(context: self.requestManager.context).saveContext()
         }
     }
     
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         os_log("URLSession urlSessionDidFinishEvents", log: self.log, type: .info)
-        if let completionHandler = backgroundFetchCompletionHandler {
-            os_log("Calling application backgroundFetchCompletionHandler", log: self.log, type: .info)
-            completionHandler()
-            backgroundFetchCompletionHandler = nil
+        // Hand over the next downloads first: iOS suspends the app once the handler is called
+        perform {
+            self.startNextDownloads()
+            DispatchQueue.main.async {
+                self.backgroundFetchCompletionHandler?()
+                self.backgroundFetchCompletionHandler = nil
+            }
         }
     }
     

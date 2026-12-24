@@ -18,7 +18,6 @@ public protocol PlayableContainable {
     var isRateable: Bool { get }
     var isDownloadAvailable: Bool { get }
     var artworkCollection: ArtworkCollection { get }
-    func cachePlayables(downloadManager: DownloadManageable)
     func fetchFromServer(inContext: NSManagedObjectContext, backendApi: BackendApi, settings: PersistentStorage.Settings, playableDownloadManager: DownloadManageable)
     var isFavoritable: Bool { get }
     var isFavorite: Bool { get }
@@ -29,14 +28,6 @@ public protocol PlayableContainable {
 extension PlayableContainable {
     public var duration: Int {
         return playables.reduce(0){ $0 + $1.duration }
-    }
-    
-    public func cachePlayables(downloadManager: DownloadManageable) {
-        for playable in playables {
-            if !playable.isCached {
-                downloadManager.download(object: playable)
-            }
-        }
     }
     
     public func info(for api: BackenApiType, type: DetailType) -> String {

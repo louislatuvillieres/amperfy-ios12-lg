@@ -3,7 +3,7 @@ import CoreData
 import os.log
 
 protocol PlayableFileCachable {
-    func getFile(forPlayable playable: AbstractPlayable) -> PlayableFile?
+    func getFileURL(forPlayable playable: AbstractPlayable) -> URL?
 }
 
 public enum PlaylistSearchCategory: Int {
@@ -62,7 +62,10 @@ public class LibraryStorage: PlayableFileCachable {
             os_log("Duplicated Song (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadSong.displayString)
             for song in songDuplicates {
                 song.managedObject.passOwnership(to: leadSong.managedObject)
-                deleteCache(ofPlayable: song)
+                // Only the entry: the audio file belongs to the id, which the lead song shares
+                if let file = song.managedObject.file {
+                    context.delete(file)
+                }
                 if let embeddedArtwork = song.managedObject.embeddedArtwork {
                     context.delete(embeddedArtwork)
                 }
@@ -81,7 +84,9 @@ public class LibraryStorage: PlayableFileCachable {
             os_log("Duplicated Podcast Episode (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadPodcastEpisodes.displayString)
             for podcastEpisode in podcastEpisodesDuplicates {
                 podcastEpisode.managedObject.passOwnership(to: leadPodcastEpisodes.managedObject)
-                deleteCache(ofPlayable: leadPodcastEpisodes)
+                if let file = podcastEpisode.managedObject.file {
+                    context.delete(file)
+                }
                 if let embeddedArtwork = podcastEpisode.managedObject.embeddedArtwork {
                     context.delete(embeddedArtwork)
                 }
@@ -266,13 +271,7 @@ public class LibraryStorage: PlayableFileCachable {
     }
     
     public var cachedPlayableSizeInByte: Int64 {
-        let fetchRequest = NSFetchRequest<NSDictionary>(entityName: PlayableFile.typeName)
-        fetchRequest.propertiesToFetch = [#keyPath(PlayableFileMO.data)]
-        fetchRequest.resultType = .dictionaryResultType
-        let foundPlayableFiles = (try? context.fetch(fetchRequest)) ?? [NSDictionary]()
-        let files = foundPlayableFiles.compactMap{ $0[#keyPath(PlayableFileMO.data)] as? NSData }
-        let cachedPlayableSizeInByte: Int64 = files.reduce(0, { $0 + $1.sizeInByte})
-        return cachedPlayableSizeInByte
+        return PlayableFileStore.sizeInByte
     }
     
     func createGenre() -> Genre {
@@ -362,15 +361,11 @@ public class LibraryStorage: PlayableFileCachable {
         return UserStatistics(managedObject: userStatistics, library: self)
     }
     
-    public func deletePlayableFile(playableFile: PlayableFile) {
-        context.delete(playableFile.managedObject)
-    }
-
     public func deleteCache(ofPlayable playable: AbstractPlayable) {
-        if let playableFile = getFile(forPlayable: playable) {
-            deletePlayableFile(playableFile: playableFile)
-            playable.playableManagedObject.file = nil
-        }
+        guard let file = playable.playableManagedObject.file else { return }
+        context.delete(file)
+        playable.playableManagedObject.file = nil
+        PlayableFileStore.delete(forId: playable.id)
     }
     
     public func deleteCache(of playables: [AbstractPlayable]) {
@@ -386,7 +381,17 @@ public class LibraryStorage: PlayableFileCachable {
     }
 
     public func deleteCompleteSongCache() {
-        clearStorage(ofType: PlayableFile.typeName)
+        // Object by object: a batch delete would leave the songs in memory marked as downloaded
+        let fileRequest: NSFetchRequest<PlayableFileMO> = PlayableFileMO.fetchRequest()
+        fileRequest.includesPropertyValues = false
+        (try? context.fetch(fileRequest))?.forEach { context.delete($0) }
+        // With their finished downloads, or the songs would count as handled and never be downloaded again
+        let downloadRequest: NSFetchRequest<DownloadMO> = DownloadMO.fetchRequest()
+        downloadRequest.predicate = DownloadMO.onlyPlayablesPredicate
+        (try? context.fetch(downloadRequest))?.forEach { context.delete($0) }
+        if saveContext() {
+            PlayableFileStore.deleteAll()
+        }
     }
     
     func createEmbeddedArtwork() -> EmbeddedArtwork {
@@ -443,22 +448,6 @@ public class LibraryStorage: PlayableFileCachable {
     
     func createDownload() -> Download {
         return Download(managedObject: DownloadMO(context: context))
-    }
-    
-    func getDownload(id: String) -> Download? {
-        let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(DownloadMO.id), NSString(string: id))
-        fetchRequest.fetchLimit = 1
-        let downloads = try? context.fetch(fetchRequest)
-        return downloads?.lazy.compactMap{ Download(managedObject: $0) }.first
-    }
-    
-    func getDownload(url: String) -> Download? {
-        let fetchRequest: NSFetchRequest<DownloadMO> = DownloadMO.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(DownloadMO.urlString), NSString(string: url))
-        fetchRequest.fetchLimit = 1
-        let downloads = try? context.fetch(fetchRequest)
-        return downloads?.lazy.compactMap{ Download(managedObject: $0) }.first
     }
     
     func deleteDownload(_ download: Download) {
@@ -726,8 +715,7 @@ public class LibraryStorage: PlayableFileCachable {
         let fetchRequest = SongMO.identifierSortedFetchRequest
         fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             SongMO.excludeServerDeleteUncachedSongsFetchPredicate,
-            NSPredicate(format: "%K == nil", #keyPath(SongMO.file)),
-            NSPredicate(format: "%K == nil", #keyPath(SongMO.download))
+            NSPredicate(format: "%K == nil", #keyPath(SongMO.file))
         ])
         let foundSongs = try? context.fetch(fetchRequest)
         let songs = foundSongs?.compactMap{ Song(managedObject: $0) }
@@ -965,6 +953,13 @@ public class LibraryStorage: PlayableFileCachable {
         return playableFiles?.lazy.compactMap{ PlayableFile(managedObject: $0) }.first
     }
 
+    func getFileURL(forPlayable playable: AbstractPlayable) -> URL? {
+        if let url = PlayableFileStore.url(forId: playable.id) { return url }
+        // Downloaded by an older version and not moved out of the database yet
+        guard let data = getFile(forPlayable: playable)?.data else { return nil }
+        return try? PlayableFileStore.store(data: data, forId: playable.id)
+    }
+
     func getPlaylist(id: String) -> Playlist? {
         let fetchRequest: NSFetchRequest<PlaylistMO> = PlaylistMO.fetchRequest()
         fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(PlaylistMO.id), NSString(string: id))
@@ -1086,6 +1081,7 @@ public class LibraryStorage: PlayableFileCachable {
             clearStorage(ofType: entityToDelete)
         }
         saveContext()
+        PlayableFileStore.deleteAll()
     }
     
     private func clearStorage(ofType entityToDelete: String) {
@@ -1098,7 +1094,9 @@ public class LibraryStorage: PlayableFileCachable {
         }
     }
     
-    public func saveContext () {
+    /// False when the changes could not be saved and were dropped
+    @discardableResult
+    public func saveContext () -> Bool {
         if context.hasChanges {
             do {
                 context.mergePolicy = NSMergePolicy(merge: .mergeByPropertyObjectTrumpMergePolicyType)
@@ -1108,8 +1106,10 @@ public class LibraryStorage: PlayableFileCachable {
                 let nserror = error as NSError
                 os_log("Saving the context failed: %s", log: log, type: .error, nserror.localizedDescription)
                 context.rollback()
+                return false
             }
         }
+        return true
     }
     
 }

@@ -20,51 +20,33 @@ class SubsonicArtworkDownloadDelegate: DownloadManagerDelegate {
     }
 
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
-        guard let downloadElement = download.element else {
-            throw DownloadError.fetchFailed
-        }
-        let artworkMO = try context.existingObject(with: downloadElement.objectID) as! ArtworkMO
-        let artwork = Artwork(managedObject: artworkMO)
+        guard let artwork = download.element as? Artwork else { throw DownloadError.fetchFailed }
         guard Reachability.isConnectedToNetwork() else { throw DownloadError.noConnectivity }
         guard let url = subsonicServerApi.generateUrl(forArtwork: artwork) else { throw DownloadError.urlInvalid }
         return url
     }
     
-    func validateDownloadedData(download: Download) -> ResponseError? {
-        guard let data = download.resumeData else {
+    func validateDownloadedFile(at fileURL: URL) -> ResponseError? {
+        guard let data = try? Data(contentsOf: fileURL) else {
             return ResponseError(statusCode: 0, message: "Invalid download")
         }
         return subsonicServerApi.checkForErrorResponse(inData: data)
     }
     
-    func completedDownload(download: Download, context: NSManagedObjectContext) {
-        guard let data = download.resumeData,
-              let downloadElement = download.element,
-              let artworkMO = try? context.existingObject(with: downloadElement.objectID) as? ArtworkMO else {
-            return
-        }
-        let library = LibraryStorage(context: context)
-        let artwork = Artwork(managedObject: artworkMO)
+    func completedDownload(download: Download, fileURL: URL, context: NSManagedObjectContext) throws {
+        guard let artwork = download.element as? Artwork else { throw DownloadError.fetchFailed }
+        let data = try Data(contentsOf: fileURL)
         guard let imageData = WebPImageDecoder.displayableImageData(from: data) else {
             // Undecodable WebP: keep it retryable instead of marking a blank image as done
             artwork.status = .FetchError
-            library.saveContext()
             return
         }
         artwork.status = .CustomImage
         artwork.setImage(fromData: imageData)
-        library.saveContext()
     }
     
     func failedDownload(download: Download, context: NSManagedObjectContext) {
-        guard let downloadElement = download.element,
-              let artworkMO = try? context.existingObject(with: downloadElement.objectID) as? ArtworkMO else {
-            return
-        }
-        let artwork = Artwork(managedObject: artworkMO)
-        artwork.status = .FetchError
-        let library = LibraryStorage(context: context)
-        library.saveContext()
+        (download.element as? Artwork)?.status = .FetchError
     }
 
 }
