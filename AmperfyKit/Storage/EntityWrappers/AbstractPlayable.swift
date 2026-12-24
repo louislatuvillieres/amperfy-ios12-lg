@@ -113,32 +113,21 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
             if playableManagedObject.contentType != newValue { playableManagedObject.contentType = newValue }
         }
     }
-    public var iOsCompatibleContentType: String? {
-        guard isPlayableOniOS, let originalContenType = contentType else { return nil }
-        if originalContenType == "audio/x-flac" {
-            return "audio/flac"
-        }
-        return originalContenType
+    /// Type of the file the server streams: the original one, or the MP3 it is asked to transcode to
+    public var streamedContentType: String {
+        guard isOriginalFilePlayable, let originalContentType = contentType?.lowercased() else { return "audio/mpeg" }
+        return originalContentType == "audio/x-flac" ? "audio/flac" : originalContentType
     }
-    /// Formats iOS 12 decodes itself (FLAC since iOS 11): download these as the original file, without a server transcode
+    /// Formats iOS 12 decodes itself (FLAC since iOS 11): the server sends these as they are, anything else as MP3
     private static let nativeContentTypes: Set<String> = [
         "audio/mpeg", "audio/mp3", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac", "audio/x-aac",
         "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav", "audio/wave", "audio/aiff", "audio/x-aiff"
     ]
-    /// Files are held in memory whole while downloading and playing: bigger ones (hi-res FLAC) stay transcoded, the iPhone 6 has 1 GB of RAM
-    private static let maxOriginalFileSize = 100 * 1024 * 1024
+    static let transcodedKiloBitRate = 320
     
-    public var isOriginalFileDownloadable: Bool {
-        guard let contentType = contentType?.lowercased(), Self.nativeContentTypes.contains(contentType) else { return false }
-        return size <= Self.maxOriginalFileSize
-    }
-    
-    public var isPlayableOniOS: Bool {
-        guard let originalContenType = contentType else { return true }
-        if originalContenType == "audio/x-ms-wma" {
-            return false
-        }
-        return true
+    var isOriginalFilePlayable: Bool {
+        guard let contentType = contentType?.lowercased() else { return false }
+        return Self.nativeContentTypes.contains(contentType)
     }
     public var disk: String? {
         get { return playableManagedObject.disk }

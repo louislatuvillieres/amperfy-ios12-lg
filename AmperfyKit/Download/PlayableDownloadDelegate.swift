@@ -42,7 +42,7 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         guard Reachability.isConnectedToNetwork() else {
             throw DownloadError.noConnectivity
         }
-        guard let url = backendApi.generateUrl(forDownloadingPlayable: playable) else {
+        guard let url = backendApi.generateUrl(forStreamingPlayable: playable) else {
             throw DownloadError.urlInvalid
         }
         return url

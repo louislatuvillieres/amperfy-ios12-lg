@@ -182,21 +182,17 @@ class SubsonicServerApi {
         return isValidCredentials
     }
     
-    // "download" always returns the original file (e.g. FLAC, unplayable on iOS 12); "stream" applies server transcoding
-    func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL? {
-        // "download" sends the original file: no transcode to wait for when iOS can play the format itself
-        if playable.asPodcastEpisode == nil, playable.isOriginalFileDownloadable {
-            return createAuthenticatedApiUrlComponent(forAction: "download", id: playable.id)?.url
-        }
-        return generateUrl(forStreamingPlayable: playable)
-    }
-    
+    /// Used for playing and for downloading. The format is always explicit: without it Aurral sends the original file, even one iOS can't play.
+    /// "download" is not used: Aurral refuses it for tracks of friend libraries.
     func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? {
-        if let podcastEpisode = playable.asPodcastEpisode, let streamId = podcastEpisode.streamId {
-            return createAuthenticatedApiUrlComponent(forAction: "stream", id: streamId)?.url
+        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "stream", id: playable.asPodcastEpisode?.streamId ?? playable.id) else { return nil }
+        if playable.isOriginalFilePlayable {
+            urlComp.addQueryItem(name: "format", value: "raw")
         } else {
-            return createAuthenticatedApiUrlComponent(forAction: "stream", id: playable.id)?.url
+            urlComp.addQueryItem(name: "format", value: "mp3")
+            urlComp.addQueryItem(name: "maxBitRate", value: AbstractPlayable.transcodedKiloBitRate)
         }
+        return urlComp.url
     }
     
     func generateUrl(forArtwork artwork: Artwork) -> URL? {

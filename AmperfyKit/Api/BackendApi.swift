@@ -78,7 +78,6 @@ public protocol BackendApi {
     func authenticate(credentials: LoginCredentials) 
     func isAuthenticated() -> Bool
     func isAuthenticationValid(credentials: LoginCredentials) -> Bool
-    func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL?
     func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL?
     func generateUrl(forArtwork artwork: Artwork) -> URL?
     func checkForErrorResponse(inData data: Data) -> ResponseError?

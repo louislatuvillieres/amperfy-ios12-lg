@@ -21,8 +21,26 @@ class HelperTest: XCTestCase {
         XCTAssertEqual(data(Array("RIFF".utf8) + [0, 0, 0, 0] + Array("WAVE".utf8)).audioFileFormat?.fileExtension, "wav")
         XCTAssertEqual(data(Array("ID3".utf8)).audioFileFormat?.fileExtension, "mp3")
         XCTAssertEqual(data([0xFF, 0xFB]).audioFileFormat?.fileExtension, "mp3")
+        XCTAssertEqual(data([0xFF, 0xF1]).audioFileFormat?.fileExtension, "aac")
+        XCTAssertEqual(data([0xFF, 0xF9]).audioFileFormat?.fileExtension, "aac")
         XCTAssertNil(data(Array("OggS".utf8)).audioFileFormat)
         XCTAssertNil(Data([0x66]).audioFileFormat)
+    }
+    
+    func testStreamUrlAsksForAFormatIosCanPlay() {
+        let api = SubsonicServerApi(eventLogger: EventLogger(persistentContainer: cdHelper.persistentContainer))
+        api.serverApiVersion = SubsonicVersion(major: 1, minor: 16, patch: 1) // known version: no request to the server
+        api.provideCredentials(credentials: LoginCredentials(serverUrl: "https://localhost", username: "user", password: "password"))
+        guard let song = library.getSongs().first else { XCTFail(); return }
+        func requestedFormat(contentType: String?) -> String? {
+            song.contentType = contentType
+            guard let url = api.generateUrl(forStreamingPlayable: song) else { return nil }
+            return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "format" })?.value
+        }
+        XCTAssertEqual(requestedFormat(contentType: "audio/flac"), "raw")
+        XCTAssertEqual(requestedFormat(contentType: "audio/ogg"), "mp3")
+        XCTAssertEqual(song.streamedContentType, "audio/mpeg")
+        XCTAssertEqual(requestedFormat(contentType: nil), "mp3")
     }
     
     func testSeeder() {

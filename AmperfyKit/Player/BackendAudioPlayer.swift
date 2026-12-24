@@ -99,10 +99,7 @@ class BackendAudioPlayer {
     
     func requestToPlay(playable: AbstractPlayable) {
         semaphore.wait()
-        if !playable.isPlayableOniOS, let contentType = playable.contentType {
-            clearPlayer()
-            eventLogger.info(topic: "Player Info", statusCode: .playerError, message: "Content type \"\(contentType)\" of \"\(playable.displayString)\" is not playable via Amperfy.", displayPopup: true)
-        } else if playable.isCached {
+        if playable.isCached {
             insertCachedPlayable(playable: playable)
         } else if !isOfflineMode{
             insertStreamPlayable(playable: playable)
@@ -155,7 +152,7 @@ class BackendAudioPlayer {
         os_log(.default, "Stream item: %s", playable.displayString)
         playType = .stream
         if playable.isSong { userStatistics.playedSong(isPlayedFromCache: false) }
-        insert(playable: playable, withUrl: streamUrl, mimeType: playable.iOsCompatibleContentType)
+        insert(playable: playable, withUrl: streamUrl, mimeType: playable.streamedContentType)
     }
 
     private func insert(playable: AbstractPlayable, withUrl url: URL, mimeType: String?) {
@@ -184,6 +181,8 @@ extension Data {
         if ascii(4..<8) == "ftyp" { return ("m4a", "audio/mp4") }
         if ascii(0..<4) == "RIFF", ascii(8..<12) == "WAVE" { return ("wav", "audio/x-wav") }
         if ascii(0..<4) == "FORM" { return ("aiff", "audio/x-aiff") }
+        // Raw AAC (ADTS) starts like an MPEG frame, but its two layer bits are 0
+        if bytes[0] == 0xFF && bytes[1] & 0xF6 == 0xF0 { return ("aac", "audio/aac") }
         // MP3: an ID3 tag or an MPEG frame sync
         if ascii(0..<3) == "ID3" || (bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0) { return ("mp3", "audio/mpeg") }
         return nil

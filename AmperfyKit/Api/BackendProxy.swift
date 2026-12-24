@@ -171,10 +171,6 @@ extension BackendProxy: BackendApi {
         return activeApi.isAuthenticationValid(credentials: credentials)
     }
     
-    public func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL? {
-        return activeApi.generateUrl(forDownloadingPlayable: playable)
-    }
-    
     public func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? {
         return activeApi.generateUrl(forStreamingPlayable: playable)
     }
