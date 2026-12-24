@@ -105,6 +105,7 @@ class MOCK_BackgroundLibraryVersionResyncer: BackgroundLibraryVersionResyncer {
 class MOCK_DownloadManagerDelegate: DownloadManagerDelegate {
     var requestPredicate: NSPredicate { return NSPredicate.alwaysTrue }
     var parallelDownloadsCount: Int { return 1 }
+    func connectToServer() -> Bool { return true }
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL { throw DownloadError.urlInvalid }
     func validateDownloadedFile(at fileURL: URL) -> ResponseError? { return nil }
     func completedDownload(download: Download, fileURL: URL, context: NSManagedObjectContext) throws {}
@@ -119,6 +120,8 @@ class MOCK_BackendApi: BackendApi {
     func authenticate(credentials: LoginCredentials) {}
     func isAuthenticated() -> Bool { return false }
     func isAuthenticationValid(credentials: LoginCredentials) -> Bool { return false }
+    func connect() -> Bool { return true }
+    func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL? { return nil }
     // The player only reports playing once an item is loaded: give streams a URL
     func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? { return URL(string: "https://localhost/stream/\(playable.id)") }
     func generateUrl(forArtwork artwork: Artwork) -> URL? { return nil }
@@ -283,6 +286,8 @@ class MusicPlayerTest: XCTestCase {
     func testPlay_OneSongToDownload_CheckDownloadRequest() {
         testPlayer.appendContextQueue(playables: [songToDownload])
         testPlayer.play()
+        XCTAssertTrue(songDownloader.isNoDownloadRequested(), "would compete with the stream")
+        testPlayer.stop()
         XCTAssertEqual(songDownloader.downloadables.count, 1)
         XCTAssertEqual((songDownloader.downloadables.first! as! AbstractPlayable).asSong!, songToDownload)
     }

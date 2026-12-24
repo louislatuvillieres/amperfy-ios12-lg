@@ -48,7 +48,7 @@ class DownloadRequestManager {
             download.managedObject.playable = playableMO
             download.managedObject.artwork = artworkMO
         }
-        if isUrgent, download.startDate == nil, download.finishDate == nil, let creationDate = download.creationDate, creationDate > Self.urgentDateLimit {
+        if isUrgent, download.isWaiting, let creationDate = download.creationDate, creationDate > Self.urgentDateLimit {
             download.creationDate = Self.urgentDate
         }
     }

@@ -27,6 +27,8 @@ class BackendAudioPlayer {
     private let eventLogger: EventLogger
     private let updateElapsedTimeInterval = CMTime(seconds: 1.0, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
     private let semaphore = DispatchSemaphore(value: 1)
+    /// Downloaded once it is no longer playing: a download now would compete with its own stream
+    private var streamedPlayableToCache: AbstractPlayable?
     
     public var isOfflineMode: Bool = false
     public var isAutoCachePlayedItems: Bool = true
@@ -90,6 +92,7 @@ class BackendAudioPlayer {
     
     func stop() {
         isPlaying = false
+        cacheStreamedPlayable()
         clearPlayer()
     }
     
@@ -97,14 +100,21 @@ class BackendAudioPlayer {
         player.seek(to: CMTime(seconds: toSecond, preferredTimescale: CMTimeScale(NSEC_PER_SEC)))
     }
     
+    private func cacheStreamedPlayable() {
+        guard let playable = streamedPlayableToCache else { return }
+        streamedPlayableToCache = nil
+        playableDownloader.download(object: playable)
+    }
+    
     func requestToPlay(playable: AbstractPlayable) {
         semaphore.wait()
+        cacheStreamedPlayable()
         if playable.isCached, let fileURL = cacheProxy.getFileURL(forPlayable: playable) {
             insertCachedPlayable(playable: playable, fileURL: fileURL)
         } else if !isOfflineMode{
             insertStreamPlayable(playable: playable)
             if isAutoCachePlayedItems {
-                playableDownloader.download(object: playable)
+                streamedPlayableToCache = playable
             }
         } else {
             clearPlayer()

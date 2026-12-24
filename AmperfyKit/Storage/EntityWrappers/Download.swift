@@ -46,6 +46,7 @@ public class Download: NSObject {
         get { return startDate != nil && finishDate == nil && errorDate == nil}
         set { newValue ? (startDate = Date()) : (finishDate = Date()) }
     }
+    var isWaiting: Bool { return startDate == nil && finishDate == nil && errorDate == nil }
     public var creationDate: Date? {
         get { return managedObject.creationDate }
         set { if managedObject.creationDate != newValue { managedObject.creationDate = newValue } }

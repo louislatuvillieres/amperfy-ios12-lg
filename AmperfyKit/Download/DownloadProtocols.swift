@@ -24,6 +24,8 @@ public protocol DownloadManageable {
 public protocol DownloadManagerDelegate {
     var requestPredicate: NSPredicate { get }
     var parallelDownloadsCount: Int { get }
+    /// The one call that may wait for the server, so it never comes from the context's queue. False when there is no answer.
+    func connectToServer() -> Bool
     /// .noConnectivity and .notEnoughStorage pause the whole queue, any other error fails this download only
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL
     func validateDownloadedFile(at fileURL: URL) -> ResponseError?

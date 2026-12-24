@@ -46,6 +46,14 @@ extension SubsonicApi: BackendApi {
         return subsonicServerApi.isAuthenticationValid(credentials: credentials)
     }
 
+    func connect() -> Bool {
+        return subsonicServerApi.connect()
+    }
+    
+    func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL? {
+        return subsonicServerApi.generateUrl(forDownloadingPlayable: playable)
+    }
+    
     func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? {
         return subsonicServerApi.generateUrl(forStreamingPlayable: playable)
     }

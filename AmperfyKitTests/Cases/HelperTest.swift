@@ -32,15 +32,20 @@ class HelperTest: XCTestCase {
         api.serverApiVersion = SubsonicVersion(major: 1, minor: 16, patch: 1) // known version: no request to the server
         api.provideCredentials(credentials: LoginCredentials(serverUrl: "https://localhost", username: "user", password: "password"))
         guard let song = library.getSongs().first else { XCTFail(); return }
-        func requestedFormat(contentType: String?) -> String? {
-            song.contentType = contentType
-            guard let url = api.generateUrl(forStreamingPlayable: song) else { return nil }
+        func format(of url: URL?) -> String? {
+            guard let url = url else { return nil }
             return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "format" })?.value
         }
-        XCTAssertEqual(requestedFormat(contentType: "audio/flac"), "raw")
-        XCTAssertEqual(requestedFormat(contentType: "audio/ogg"), "mp3")
+        song.contentType = "audio/mpeg"
+        XCTAssertEqual(format(of: api.generateUrl(forStreamingPlayable: song)), "raw")
+        XCTAssertEqual(format(of: api.generateUrl(forDownloadingPlayable: song)), "raw")
         XCTAssertEqual(song.streamedContentType, "audio/mpeg")
-        XCTAssertEqual(requestedFormat(contentType: nil), "mp3")
+        for contentType in ["audio/ogg", nil] {
+            song.contentType = contentType
+            XCTAssertEqual(format(of: api.generateUrl(forStreamingPlayable: song)), "flac")
+            XCTAssertEqual(format(of: api.generateUrl(forDownloadingPlayable: song)), "mp3")
+            XCTAssertEqual(song.streamedContentType, "audio/flac")
+        }
     }
     
     func testSeeder() {

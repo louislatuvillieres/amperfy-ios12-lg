@@ -6,9 +6,15 @@ private class DownloadDelegateStub: DownloadManagerDelegate {
     var prepareError: DownloadError?
     var completionError: DownloadError?
     var onPrepare: (() -> Void)?
+    var onConnect: (() -> Void)?
     
     var requestPredicate: NSPredicate { return DownloadMO.onlyPlayablesPredicate }
     var parallelDownloadsCount: Int { return 1 }
+    var isServerReachable = true
+    func connectToServer() -> Bool {
+        onConnect?()
+        return isServerReachable
+    }
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
         onPrepare?()
         throw prepareError ?? DownloadError.urlInvalid
@@ -126,6 +132,29 @@ class DownloadTest: XCTestCase {
             XCTAssertNotNil(startNext())
             XCTAssertNotNil(startNext())
         }
+    }
+    
+    func testSilentServerDoesNotBlockStopping() {
+        // The server never answers while the test runs
+        let isTestDone = DispatchSemaphore(value: 0)
+        defer { isTestDone.signal() }
+        delegate.isServerReachable = false
+        let connecting = expectation(description: "connecting")
+        delegate.onConnect = {
+            connecting.fulfill()
+            isTestDone.wait()
+        }
+        let manager = createManager()
+        manager.start()
+        manager.download(objects: [songs[0]])
+        wait(for: [connecting], timeout: 5)
+        
+        let stopped = expectation(description: "stopped")
+        DispatchQueue.global().async {
+            manager.stopAndWait()
+            stopped.fulfill()
+        }
+        wait(for: [stopped], timeout: 2)
     }
     
     func testServerProblemIsRetriedBeforeItFails() {

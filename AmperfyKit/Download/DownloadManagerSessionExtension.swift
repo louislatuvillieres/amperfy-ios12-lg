@@ -7,15 +7,21 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         let statusCode = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
         let isEmpty = (location.fileSizeInByte ?? 0) == 0
+        // Not from the server: the sign-in page of a Wi-Fi hotspot, or a proxy
+        let isWebPage = downloadTask.response?.mimeType == "text/html"
         // The file is gone when this method returns, so wait for the context
         requestManager.context.performAndWait {
             if let download = unfinishedDownload(of: downloadTask) {
                 switch statusCode {
                 case 200..<300 where isEmpty:
                     fail(download: download, error: .emptyFile)
+                case 200..<300 where isWebPage:
+                    os_log("Received a web page instead of the file", log: log, type: .error)
+                    retryLater(download: download)
                 case 200..<300:
                     finish(download: download, fileURL: location)
-                case 408, 429, 500...:
+                // 412 and 416: the file changed since the interrupted transfer, the next try starts over
+                case 408, 412, 416, 429, 500...:
                     os_log("Download failed with HTTP status code: %d", log: log, type: .error, statusCode)
                     retryLater(download: download)
                 default:
@@ -34,9 +40,10 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
         // Canceled by the app: the queue is already up to date. iOS gives a reason when it canceled the transfer itself.
         if error.code == NSURLErrorCancelled, error.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] == nil { return }
         os_log("Download failed: %s", log: log, type: .error, error.localizedDescription)
+        let resumeData = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
         perform {
-            guard let download = self.unfinishedDownload(of: task) else { return }
-            self.retryLater(download: download)
+            guard let download = self.unfinishedDownload(of: task), !self.isOutdated(task: task, of: download) else { return }
+            self.retryLater(download: download, resumeData: resumeData)
         }
     }
     
@@ -72,7 +79,9 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         os_log("URLSession urlSessionDidFinishEvents", log: self.log, type: .info)
         // Hand over the next downloads first: iOS suspends the app once the handler is called
+        let isReached = downloadDelegate.connectToServer()
         perform {
+            self.isServerReached = self.isServerReached || isReached
             self.startNextDownloads()
             DispatchQueue.main.async {
                 self.backgroundFetchCompletionHandler?()

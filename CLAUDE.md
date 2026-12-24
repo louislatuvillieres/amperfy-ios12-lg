@@ -20,7 +20,7 @@ License: GPLv3 (keep LICENSE and attribution to the original project).
   (LNPopupController, SnapKit, MarqueeLabel, NotificationBanner, ID3TagEditor) and SPM deps
   (VYPlayIndicator, CallbackURLKit). LNPopupController already provides the Apple Music-style
   mini player / popup; build on it.
-- AVPlayer on iOS 12 can't play FLAC/Opus natively: rely on server-side transcoding.
+- AVPlayer on iOS 12 plays FLAC natively (since iOS 11) but not Opus/OGG: rely on server-side transcoding for those.
 
 ## Building (no Mac available)
 

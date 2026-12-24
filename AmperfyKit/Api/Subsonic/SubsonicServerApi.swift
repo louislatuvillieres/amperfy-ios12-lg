@@ -182,14 +182,32 @@ class SubsonicServerApi {
         return isValidCredentials
     }
     
-    /// Used for playing and for downloading. The format is always explicit: without it Aurral sends the original file, even one iOS can't play.
-    /// "download" is not used: Aurral refuses it for tracks of friend libraries.
+    /// Asks the server for its version, once. Waits for the network: not for the main thread. False when the server doesn't answer.
+    func connect() -> Bool {
+        guard serverApiVersion == nil else { return true }
+        guard let ping = createBasicApiUrlComponent(forAction: "ping"), requestData(fromUrlComponent: ping) != nil else { return false }
+        determeClientApiVersionToUse()
+        return true
+    }
+    
+    /// Small file, but the server sends an MP3 while it transcodes: no size, no seeking
+    func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL? {
+        return generateStreamUrl(playable: playable, transcodeFormat: "mp3")
+    }
+    
+    /// Aurral transcodes to FLAC as a whole and then serves it like a normal file: seeking works
     func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL? {
+        return generateStreamUrl(playable: playable, transcodeFormat: "flac")
+    }
+    
+    /// The format is always explicit: without it Aurral sends the original file, even one iOS can't play.
+    /// "download" is not used: Aurral refuses it for tracks of friend libraries.
+    private func generateStreamUrl(playable: AbstractPlayable, transcodeFormat: String) -> URL? {
         guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "stream", id: playable.asPodcastEpisode?.streamId ?? playable.id) else { return nil }
         if playable.isOriginalFilePlayable {
             urlComp.addQueryItem(name: "format", value: "raw")
         } else {
-            urlComp.addQueryItem(name: "format", value: "mp3")
+            urlComp.addQueryItem(name: "format", value: transcodeFormat)
             urlComp.addQueryItem(name: "maxBitRate", value: AbstractPlayable.transcodedKiloBitRate)
         }
         return urlComp.url

@@ -31,7 +31,7 @@ class DownloadManager: NSObject, DownloadManageable {
     private static let maxPause: TimeInterval = 10 * 60
     
     private let persistentStorage: PersistentStorage
-    private let downloadDelegate: DownloadManagerDelegate
+    let downloadDelegate: DownloadManagerDelegate
     private let notificationHandler: EventNotificationHandler
     private let eventLogger: EventLogger
     private let networkMonitor = NWPathMonitor()
@@ -39,7 +39,12 @@ class DownloadManager: NSObject, DownloadManageable {
     
     private var isRunning = false
     private var transferLimit: Int
+    private var isConnecting = false
+    var isServerReached = false
     private var isStorageWarningShown = false
+    /// Lets an interrupted transfer go on where it stopped; the partial file itself is kept by iOS
+    private var resumeData = [NSManagedObjectID: Data]()
+    private var taskIdentifiers = [NSManagedObjectID: Int]()
     private var failedAttempts = [NSManagedObjectID: Int]()
     private var pausedUntil = Date.distantPast
     private var pausesInARow = 0
@@ -141,7 +146,7 @@ class DownloadManager: NSObject, DownloadManageable {
         perform {
             self.isRunning = false
             self.requestManager.requeueActiveDownloads()
-            self.cancelTransfers()
+            self.pauseTransfers()
         }
     }
     
@@ -149,6 +154,7 @@ class DownloadManager: NSObject, DownloadManageable {
         context.performAndWait {
             isRunning = false
             requestManager.cancelDownloads()
+            resumeData.removeAll()
             context.reset()
         }
         cancelTransfers()
@@ -157,6 +163,7 @@ class DownloadManager: NSObject, DownloadManageable {
     func cancelDownloads() {
         perform {
             self.requestManager.cancelDownloads()
+            self.resumeData.removeAll()
             self.cancelTransfers()
         }
     }
@@ -164,6 +171,22 @@ class DownloadManager: NSObject, DownloadManageable {
     private func cancelTransfers() {
         urlSession.getAllTasks { tasks in
             tasks.forEach { $0.cancel() }
+        }
+    }
+    
+    private func pauseTransfers() {
+        urlSession.getAllTasks { tasks in
+            for task in tasks {
+                guard let downloadTask = task as? URLSessionDownloadTask else { continue }
+                downloadTask.cancel(byProducingResumeData: { data in
+                    self.perform {
+                        guard let data = data, let download = self.requestManager.download(withIdentifier: downloadTask.taskDescription),
+                              download.isWaiting
+                        else { return }
+                        self.resumeData[download.managedObject.objectID] = data
+                    }
+                })
+            }
         }
     }
     
@@ -195,12 +218,22 @@ class DownloadManager: NSObject, DownloadManageable {
     
     func startNextDownloads() {
         guard isRunning, persistentStorage.settings.isOnlineMode, Date() >= pausedUntil else { return }
+        guard isServerReached else {
+            connect()
+            return
+        }
         let library = LibraryStorage(context: context)
         var freeSlots = transferLimit - requestManager.activeDownloadCount
         while freeSlots > 0, let download = requestManager.nextDownload() {
             do {
                 let url = try downloadDelegate.prepareDownload(download: download, context: context)
-                let task = urlSession.downloadTask(with: url)
+                let objectID = download.managedObject.objectID
+                let task: URLSessionDownloadTask
+                if let data = resumeData.removeValue(forKey: objectID) {
+                    task = urlSession.downloadTask(withResumeData: data)
+                } else {
+                    task = urlSession.downloadTask(with: url)
+                }
                 task.taskDescription = DownloadRequestManager.identifier(of: download)
                 if let playable = download.element as? AbstractPlayable, playable.expectedDownloadSize > 0 {
                     task.countOfBytesClientExpectsToReceive = Int64(playable.expectedDownloadSize)
@@ -211,6 +244,7 @@ class DownloadManager: NSObject, DownloadManageable {
                     return
                 }
                 os_log("Fetching %s ...", log: log, type: .info, download.title)
+                taskIdentifiers[objectID] = task.taskIdentifier
                 task.resume()
                 freeSlots -= 1
                 isStorageWarningShown = false
@@ -223,6 +257,23 @@ class DownloadManager: NSObject, DownloadManageable {
                 fail(download: download, error: error as? DownloadError ?? .fetchFailed)
                 // Not even the error could be saved: the same download would come up again and again
                 if download.errorDate == nil { return }
+            }
+        }
+    }
+    
+    private func connect() {
+        guard !isConnecting, requestManager.nextDownload() != nil else { return }
+        isConnecting = true
+        DispatchQueue.global().async {
+            let isReached = self.downloadDelegate.connectToServer()
+            self.perform {
+                self.isConnecting = false
+                if isReached {
+                    self.isServerReached = true
+                    self.startNextDownloads()
+                } else {
+                    self.pause()
+                }
             }
         }
     }
@@ -256,7 +307,7 @@ class DownloadManager: NSObject, DownloadManageable {
             return
         }
         os_log("Fetching %s SUCCESS", log: log, type: .info, download.title)
-        failedAttempts[download.managedObject.objectID] = nil
+        forgetTransfer(of: download)
         pausesInARow = 0
         guard let id = elementID else { return }
         // Observers update views: on the main thread, after the main context has merged the save
@@ -266,17 +317,34 @@ class DownloadManager: NSObject, DownloadManageable {
     }
     
     /// The server or the network has a problem: pause the queue and try again, instead of failing one download after the other
-    func retryLater(download: Download) {
+    func retryLater(download: Download, resumeData data: Data? = nil) {
         let objectID = download.managedObject.objectID
         let attempts = (failedAttempts[objectID] ?? 0) + 1
         if attempts < Self.maxAttempts {
             failedAttempts[objectID] = attempts
+            resumeData[objectID] = data
             download.reset()
             LibraryStorage(context: context).saveContext()
         } else {
             fail(download: download, error: .fetchFailed)
         }
-        
+        pause()
+    }
+    
+    /// A download can be queued again while iOS still reports the end of its previous transfer
+    func isOutdated(task: URLSessionTask, of download: Download) -> Bool {
+        guard let currentIdentifier = taskIdentifiers[download.managedObject.objectID] else { return false }
+        return currentIdentifier != task.taskIdentifier
+    }
+    
+    private func forgetTransfer(of download: Download) {
+        let objectID = download.managedObject.objectID
+        failedAttempts[objectID] = nil
+        resumeData[objectID] = nil
+        taskIdentifiers[objectID] = nil
+    }
+    
+    private func pause() {
         guard Date() >= pausedUntil else { return }
         let pause = min(10 * pow(2, Double(pausesInARow)), Self.maxPause)
         pausesInARow += 1
@@ -288,7 +356,7 @@ class DownloadManager: NSObject, DownloadManageable {
     }
     
     func fail(download: Download, error: DownloadError) {
-        failedAttempts[download.managedObject.objectID] = nil
+        forgetTransfer(of: download)
         download.error = error
         download.finishDate = Date()
         if error != .apiErrorResponse {

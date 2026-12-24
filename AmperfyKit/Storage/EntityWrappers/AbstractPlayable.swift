@@ -111,19 +111,19 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
             if playableManagedObject.contentType != newValue { playableManagedObject.contentType = newValue }
         }
     }
-    /// Type of the file the server streams: the original one, or the MP3 it is asked to transcode to
+    /// Type of the file the server streams: the original one, or the FLAC it is asked to transcode to
     public var streamedContentType: String {
-        guard isOriginalFilePlayable, let originalContentType = contentType?.lowercased() else { return "audio/mpeg" }
+        guard isOriginalFilePlayable, let originalContentType = contentType?.lowercased() else { return "audio/flac" }
         return originalContentType == "audio/x-flac" ? "audio/flac" : originalContentType
     }
-    /// Formats iOS 12 decodes itself (FLAC since iOS 11): the server sends these as they are, anything else as MP3
+    /// Formats iOS 12 decodes itself (FLAC since iOS 11): the server sends these as they are, anything else transcoded
     private static let nativeContentTypes: Set<String> = [
         "audio/mpeg", "audio/mp3", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac", "audio/x-aac",
         "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav", "audio/wave", "audio/aiff", "audio/x-aiff"
     ]
     static let transcodedKiloBitRate = 320
     
-    /// Size of the streamed file. An estimate for a transcode: the server can't announce that one
+    /// Size of the file to download. An estimate for a transcode: the server can't announce that one
     var expectedDownloadSize: Int {
         return isOriginalFilePlayable ? size : duration * Self.transcodedKiloBitRate * 1000 / 8
     }

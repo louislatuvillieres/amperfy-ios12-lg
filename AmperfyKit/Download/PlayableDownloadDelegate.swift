@@ -24,6 +24,10 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         return 4
     }
 
+    func connectToServer() -> Bool {
+        return backendApi.connect()
+    }
+
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
         guard let playable = download.element as? AbstractPlayable else {
             throw DownloadError.fetchFailed
@@ -38,7 +42,7 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         guard Reachability.isConnectedToNetwork() else {
             throw DownloadError.noConnectivity
         }
-        guard let url = backendApi.generateUrl(forStreamingPlayable: playable) else {
+        guard let url = backendApi.generateUrl(forDownloadingPlayable: playable) else {
             throw DownloadError.urlInvalid
         }
         return url
