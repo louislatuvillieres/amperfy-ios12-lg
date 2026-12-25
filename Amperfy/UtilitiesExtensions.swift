@@ -26,9 +26,6 @@ extension MarqueeLabel {
     }
 }
 
-extension UIView {
-}
-
 extension UITableView {
     func register(nibName: String) {
         self.register(UINib(nibName: nibName, bundle: nil), forCellReuseIdentifier: nibName)
