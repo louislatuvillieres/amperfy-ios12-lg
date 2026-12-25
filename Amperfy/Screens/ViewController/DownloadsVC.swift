@@ -61,7 +61,7 @@ class DownloadsVC: SingleFetchedResultsTableViewController<DownloadMO> {
         let cell: PlayableTableCell = dequeueCell(for: tableView, at: indexPath)
         let download = fetchedResultsController.getWrappedEntity(at: indexPath)
         if let playable = download.element as? AbstractPlayable {
-            cell.display(playable: playable, playContextCb: convertCellViewToPlayContext, rootView: self, download: download)
+            cell.display(playable: playable, playContextCb: { [weak self] cell in self?.convertCellViewToPlayContext(cell: cell) }, rootView: self, download: download)
         }
         return cell
     }

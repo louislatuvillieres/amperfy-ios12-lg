@@ -17,10 +17,10 @@ class GenresVC: SingleFetchedResultsTableViewController<GenreMO> {
         tableView.rowHeight = GenericTableCell.rowHeightWithoutImage
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             return self.fetchedResultsController.getWrappedEntity(at: indexPath)
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             let genre = self.fetchedResultsController.getWrappedEntity(at: indexPath)
             genre.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
                 completionHandler(SwipeActionContext(containable: genre))

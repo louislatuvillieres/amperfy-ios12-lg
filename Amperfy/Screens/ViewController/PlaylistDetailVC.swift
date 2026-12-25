@@ -31,10 +31,10 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
         displayHeader()
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             return self.fetchedResultsController.getWrappedEntity(at: indexPath).playable
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             let playlistItem = self.fetchedResultsController.getWrappedEntity(at: indexPath)
             if let song = playlistItem.playable {
                 let playContext = self.convertIndexPathToPlayContext(songIndexPath: indexPath)
@@ -130,7 +130,7 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
         let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)
         let playlistItem = fetchedResultsController.getWrappedEntity(at: indexPath)
         if let playable = playlistItem.playable, let song = playable.asSong {
-            cell.display(song: song, playContextCb: convertCellViewToPlayContext, rootView: self)
+            cell.display(song: song, playContextCb: { [weak self] cell in self?.convertCellViewToPlayContext(cell: cell) }, rootView: self)
         } else {
             // Entry without a local song: show an empty row rather than the reused cell's old song
             cell.song = nil

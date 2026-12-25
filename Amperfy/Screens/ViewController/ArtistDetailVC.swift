@@ -32,7 +32,7 @@ class ArtistDetailVC: BasicTableViewController {
         optionsButton = UIBarButtonItem(image: UIImage.ellipsis, style: .plain, target: self, action: #selector(optionsPressed))
         navigationItem.rightBarButtonItem = optionsButton
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             switch indexPath.section+2 {
             case LibraryElement.Song.rawValue:
                 return self.songsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
@@ -40,7 +40,7 @@ class ArtistDetailVC: BasicTableViewController {
                 return nil
             }
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             switch indexPath.section+2 {
             case LibraryElement.Song.rawValue:
                 let songIndexPath = IndexPath(row: indexPath.row, section: 0)
@@ -150,7 +150,7 @@ class ArtistDetailVC: BasicTableViewController {
         case LibraryElement.Song.rawValue:
             let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)
             let song = songsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
-            cell.display(song: song, playContextCb: self.convertCellViewToPlayContext, rootView: self)
+            cell.display(song: song, playContextCb: { [weak self] cell in self?.convertCellViewToPlayContext(cell: cell) }, rootView: self)
             return cell
         default:
             return UITableViewCell()

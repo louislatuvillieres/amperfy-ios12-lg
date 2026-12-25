@@ -24,10 +24,10 @@ class ArtistsVC: SingleFetchedResultsTableViewController<ArtistMO> {
         navigationItem.rightBarButtonItems = [filterButton, sortButton]
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             return self.fetchedResultsController.getWrappedEntity(at: indexPath)
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             let artist = self.fetchedResultsController.getWrappedEntity(at: indexPath)
             artist.fetchAsync(storage: self.appDelegate.persistentStorage, backendApi: self.appDelegate.backendApi, playableDownloadManager: self.appDelegate.playableDownloadManager) {
                 completionHandler(SwipeActionContext(containable: artist))

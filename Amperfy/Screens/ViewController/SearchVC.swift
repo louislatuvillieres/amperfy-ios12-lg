@@ -31,7 +31,7 @@ class SearchVC: BasicTableViewController {
         tableView.register(nibName: SongTableCell.typeName)
         tableView.separatorStyle = .none
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             switch Self.sectionOrder[indexPath.section].rawValue {
             case LibraryElement.Playlist.rawValue:
                 return self.playlistFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
@@ -45,7 +45,7 @@ class SearchVC: BasicTableViewController {
                 return nil
             }
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             self.determSwipeActionContext(at: indexPath) { actionContext in
                 completionHandler(actionContext)
             }
@@ -148,7 +148,7 @@ class SearchVC: BasicTableViewController {
         case LibraryElement.Song.rawValue:
             let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)
             let song = songFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
-            cell.display(song: song, playContextCb: self.convertCellViewToPlayContext, rootView: self)
+            cell.display(song: song, playContextCb: { [weak self] cell in self?.convertCellViewToPlayContext(cell: cell) }, rootView: self)
             return cell
         default:
             return UITableViewCell()

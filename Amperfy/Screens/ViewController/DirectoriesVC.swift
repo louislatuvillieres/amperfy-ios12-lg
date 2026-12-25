@@ -21,7 +21,7 @@ class DirectoriesVC: BasicTableViewController {
         configureSearchController(placeholder: "Directories and Songs", scopeButtonTitles: ["All", "Cached"])
         navigationItem.title = directory.name
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             switch indexPath.section {
             case 1:
                 let songIndexPath = IndexPath(row: indexPath.row, section: 0)
@@ -30,7 +30,7 @@ class DirectoriesVC: BasicTableViewController {
                 return nil
             }
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             switch indexPath.section {
             case 1:
                 let songIndexPath = IndexPath(row: indexPath.row, section: 0)
@@ -97,7 +97,7 @@ class DirectoriesVC: BasicTableViewController {
         case 1:
             let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)
             let song = songsFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))
-            cell.display(song: song, playContextCb: self.convertCellViewToPlayContext, rootView: self)
+            cell.display(song: song, playContextCb: { [weak self] cell in self?.convertCellViewToPlayContext(cell: cell) }, rootView: self)
             return cell
         default:
             return UITableViewCell()

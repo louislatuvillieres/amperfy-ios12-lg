@@ -27,10 +27,10 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
         sortButton = UIBarButtonItem(image: UIImage.sort, style: .plain, target: self, action: #selector(sortButtonPressed))
         self.refreshControl?.addTarget(self, action: #selector(Self.handleRefresh), for: UIControl.Event.valueChanged)
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             return self.fetchedResultsController.getWrappedEntity(at: indexPath)
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             let song = self.fetchedResultsController.getWrappedEntity(at: indexPath)
             let playContext = self.convertIndexPathToPlayContext(songIndexPath: indexPath)
             completionHandler(SwipeActionContext(containable: song, playContext: playContext))
@@ -65,7 +65,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell: SongTableCell = dequeueCell(for: tableView, at: indexPath)
         let song = fetchedResultsController.getWrappedEntity(at: indexPath)
-        cell.display(song: song, playContextCb: self.convertCellViewToPlayContext, rootView: self)
+        cell.display(song: song, playContextCb: { [weak self] cell in self?.convertCellViewToPlayContext(cell: cell) }, rootView: self)
         return cell
     }
     

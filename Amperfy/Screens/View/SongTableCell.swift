@@ -12,7 +12,7 @@ class SongTableCell: BasicTableCell {
     static let rowHeight: CGFloat = 48 + margin.bottom + margin.top
     
     var song: Song?
-    var rootView: UITableViewController?
+    weak var rootView: UITableViewController?
     var playContextCb: GetPlayContextFromTableCellCallback?
     var playIndicator: PlayIndicator!
     private var isAlertPresented = false

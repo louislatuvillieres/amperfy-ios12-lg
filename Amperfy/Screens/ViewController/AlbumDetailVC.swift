@@ -35,10 +35,10 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
         optionsButton = UIBarButtonItem(image: UIImage.ellipsis, style: .plain, target: self, action: #selector(optionsPressed))
         navigationItem.rightBarButtonItem = optionsButton
         
-        containableAtIndexPathCallback = { (indexPath) in
+        containableAtIndexPathCallback = { [unowned self] (indexPath) in
             return self.fetchedResultsController.getWrappedEntity(at: indexPath)
         }
-        swipeCallback = { (indexPath, completionHandler) in
+        swipeCallback = { [unowned self] (indexPath, completionHandler) in
             let song = self.fetchedResultsController.getWrappedEntity(at: indexPath)
             let playContext = self.convertIndexPathToPlayContext(songIndexPath: indexPath)
             completionHandler(SwipeActionContext(containable: song, playContext: playContext))
@@ -92,7 +92,7 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell: AlbumSongTableCell = dequeueCell(for: tableView, at: indexPath)
         let song = fetchedResultsController.getWrappedEntity(at: indexPath)
-        cell.display(song: song, playContextCb: convertCellViewToPlayContext, rootView: self)
+        cell.display(song: song, playContextCb: { [weak self] cell in self?.convertCellViewToPlayContext(cell: cell) }, rootView: self)
         return cell
     }
     

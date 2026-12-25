@@ -20,7 +20,7 @@ class PlayableTableCell: BasicTableCell {
     private var playContextCb: GetPlayContextFromTableCellCallback?
     private var playable: AbstractPlayable?
     private var download: Download?
-    private var rootView: UIViewController?
+    private weak var rootView: UIViewController?
     private var isAlertPresented = false
 
     override func awakeFromNib() {
