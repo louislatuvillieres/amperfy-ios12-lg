@@ -34,14 +34,6 @@ extension PlayableContainable {
         return infoDetails(for: api, type: type).joined(separator: " \(CommonString.oneMiddleDot) ")
     }
     
-    public func fetchSync(storage: PersistentStorage, backendApi: BackendApi, playableDownloadManager: DownloadManageable) {
-        if storage.settings.isOnlineMode {
-            storage.context.performAndWait {
-                fetchFromServer(inContext: storage.context, backendApi: backendApi, settings: storage.settings, playableDownloadManager: playableDownloadManager)
-            }
-        }
-    }
-    
     public func fetchAsync(storage: PersistentStorage, backendApi: BackendApi, playableDownloadManager: DownloadManageable, completionHandler: @escaping () -> Void) {
         if storage.settings.isOnlineMode {
             storage.persistentContainer.performBackgroundTask() { (context) in

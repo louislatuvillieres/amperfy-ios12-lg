@@ -4,14 +4,6 @@ import CoreData
 @objc(DirectoryMO)
 public final class DirectoryMO: AbstractLibraryEntityMO {
 
-    static var nameSortedFetchRequest: NSFetchRequest<DirectoryMO> {
-        let fetchRequest: NSFetchRequest<DirectoryMO> = DirectoryMO.fetchRequest()
-        fetchRequest.sortDescriptors = [
-            NSSortDescriptor(key: #keyPath(DirectoryMO.name), ascending: true)
-        ]
-        return fetchRequest
-    }
-
     static func getSearchPredicate(searchText: String) -> NSPredicate {
         var predicate: NSPredicate = NSPredicate.alwaysTrue
         if searchText.count > 0 {

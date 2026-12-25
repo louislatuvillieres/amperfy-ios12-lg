@@ -54,10 +54,6 @@ extension Int {
 }
 
 extension String {
-    public func isFoundBy(searchText: String) -> Bool {
-        return self.lowercased().contains(searchText.lowercased())
-    }
-    
     public static var uppercaseAsciiLetters: String {
         return "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     }
@@ -188,15 +184,6 @@ extension URLComponents {
 extension Array {
     public func element(at index: Int) -> Element? {
         return index < self.count ? self[index] : nil
-    }
-}
-
-extension Array where Element == String {
-    public func sortAlphabeticallyAscending() -> [String] {
-        return self.sorted{ $0.localizedStandardCompare($1) == ComparisonResult.orderedAscending }
-    }
-    public func sortAlphabeticallyDescending() -> [String] {
-        return self.sorted{ $0.localizedStandardCompare($1) == ComparisonResult.orderedDescending }
     }
 }
 

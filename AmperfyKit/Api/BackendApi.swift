@@ -60,16 +60,6 @@ public protocol LibrarySyncer {
     func setFavorite(artist: Artist, isFavorite: Bool)
 }
 
-protocol AbstractBackgroundLibrarySyncer {
-    var isActive: Bool { get }
-    func stop()
-    func stopAndWait()
-}
-
-protocol BackgroundLibraryVersionResyncer: AbstractBackgroundLibrarySyncer {
-    func resyncDueToNewLibraryVersionInBackground(library: LibraryStorage, libraryVersion: LibrarySyncVersion)
-}
-
 public protocol BackendApi {
     var clientApiVersion: String { get }
     var serverApiVersion: String { get }

@@ -96,13 +96,6 @@ class MOCK_LibrarySyncer: LibrarySyncer {
     func setFavorite(artist: Artist, isFavorite: Bool) {}
 }
 
-class MOCK_BackgroundLibraryVersionResyncer: BackgroundLibraryVersionResyncer {
-    func resyncDueToNewLibraryVersionInBackground(library: LibraryStorage, libraryVersion: LibrarySyncVersion) {}
-    var isActive: Bool = false
-    func stop() {}
-    func stopAndWait() {}
-}
-
 class MOCK_DownloadManagerDelegate: DownloadManagerDelegate {
     var requestPredicate: NSPredicate { return NSPredicate.alwaysTrue }
     var parallelDownloadsCount: Int { return 1 }

@@ -1,7 +1,7 @@
 import Foundation
 import os.log
 
-public class BackgroundLibrarySyncer: AbstractBackgroundLibrarySyncer {
+public class BackgroundLibrarySyncer {
     
     private let persistentStorage: PersistentStorage
     private let backendApi: BackendApi
@@ -18,8 +18,6 @@ public class BackgroundLibrarySyncer: AbstractBackgroundLibrarySyncer {
         self.backendApi = backendApi
         self.playableDownloadManager = playableDownloadManager
     }
-    
-    var isActive: Bool { return isCurrentlyActive }
     
     public func start() {
         isRunning = true

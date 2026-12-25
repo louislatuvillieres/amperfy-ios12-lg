@@ -49,7 +49,6 @@ class PlaylistTest: XCTestCase {
         let playlist = library.createPlaylist()
         XCTAssertEqual(playlist.items.count, 0)
         XCTAssertEqual(playlist.id, "")
-        XCTAssertEqual(playlist.lastPlayableIndex, 0)
         XCTAssertFalse(playlist.playables.hasCachedItems)
         
         let name = "Test 234"
@@ -246,7 +245,6 @@ class PlaylistTest: XCTestCase {
         XCTAssertTrue(defaultPlaylist.playables.hasCachedItems)
         XCTAssertEqual(defaultPlaylist.playables.count, 5)
         XCTAssertEqual(defaultPlaylist.items.count, 5)
-        XCTAssertEqual(defaultPlaylist.lastPlayableIndex, 4)
         XCTAssertEqual(defaultPlaylist.playables[0].id, cdHelper.seeder.songs[0].id)
         XCTAssertEqual(defaultPlaylist.items[0].playable!.id, cdHelper.seeder.songs[0].id)
         XCTAssertEqual(defaultPlaylist.items[0].order, 0)
@@ -361,64 +359,6 @@ class PlaylistTest: XCTestCase {
         XCTAssertFalse(playlistNoCached.playables.hasCachedItems)
         XCTAssertTrue(defaultPlaylist.playables.hasCachedItems)
         XCTAssertTrue(playlistThreeCached.playables.hasCachedItems)
-    }
-    
-    func testPreviousCachedSongIndex() {
-        guard let prev1 = defaultPlaylist.previousCachedItemIndex(downwardsFrom: 4) else { XCTFail(); return }
-        XCTAssertEqual(prev1, 3)
-        guard let prev2 = defaultPlaylist.previousCachedItemIndex(beginningAt: 3) else { XCTFail(); return }
-        XCTAssertEqual(prev2, 3)
-        guard let prev3 = defaultPlaylist.previousCachedItemIndex(beginningAt: 4) else { XCTFail(); return }
-        XCTAssertEqual(prev3, 3)
-        
-        XCTAssertEqual(defaultPlaylist.previousCachedItemIndex(downwardsFrom: 3), nil)
-        XCTAssertEqual(defaultPlaylist.previousCachedItemIndex(beginningAt: 2), nil)
-        
-        XCTAssertEqual(playlistNoCached.previousCachedItemIndex(downwardsFrom: 3), nil)
-        XCTAssertEqual(playlistNoCached.previousCachedItemIndex(beginningAt: 3), nil)
-        
-        guard let prev4 = playlistThreeCached.previousCachedItemIndex(beginningAt: 8) else { XCTFail(); return }
-        XCTAssertEqual(prev4, 8)
-        guard let prev5 = playlistThreeCached.previousCachedItemIndex(beginningAt: 7) else { XCTFail(); return }
-        XCTAssertEqual(prev5, 6)
-        guard let prev6 = playlistThreeCached.previousCachedItemIndex(beginningAt: 6) else { XCTFail(); return }
-        XCTAssertEqual(prev6, 6)
-        guard let prev7 = playlistThreeCached.previousCachedItemIndex(beginningAt: 5) else { XCTFail(); return }
-        XCTAssertEqual(prev7, 3)
-        XCTAssertEqual(playlistThreeCached.previousCachedItemIndex(beginningAt: 2), nil)
-    }
-    
-    func testNextCachedSongIndex() {
-        guard let next1 = defaultPlaylist.nextCachedItemIndex(upwardsFrom: 2) else { XCTFail(); return }
-        XCTAssertEqual(next1, 3)
-        guard let next2 = defaultPlaylist.nextCachedItemIndex(beginningAt: 3) else { XCTFail(); return }
-        XCTAssertEqual(next2, 3)
-        guard let next3 = defaultPlaylist.nextCachedItemIndex(beginningAt: 0) else { XCTFail(); return }
-        XCTAssertEqual(next3, 3)
-        guard let next4 = defaultPlaylist.nextCachedItemIndex(upwardsFrom: 0) else { XCTFail(); return }
-        XCTAssertEqual(next4, 3)
-        guard let next5 = defaultPlaylist.nextCachedItemIndex(beginningAt: 1) else { XCTFail(); return }
-        XCTAssertEqual(next5, 3)
-        guard let next6 = defaultPlaylist.nextCachedItemIndex(upwardsFrom: 1) else { XCTFail(); return }
-        XCTAssertEqual(next6, 3)
-        
-        XCTAssertEqual(defaultPlaylist.nextCachedItemIndex(upwardsFrom: 3), nil)
-        XCTAssertEqual(defaultPlaylist.nextCachedItemIndex(beginningAt: 4), nil)
-        
-        XCTAssertEqual(playlistNoCached.nextCachedItemIndex(upwardsFrom: 0), nil)
-        XCTAssertEqual(playlistNoCached.nextCachedItemIndex(beginningAt: 0), nil)
-        
-        guard let next7 = playlistThreeCached.nextCachedItemIndex(upwardsFrom: 1) else { XCTFail(); return }
-        XCTAssertEqual(next7, 3)
-        guard let next8 = playlistThreeCached.nextCachedItemIndex(upwardsFrom: 3) else { XCTFail(); return }
-        XCTAssertEqual(next8, 6)
-        guard let next9 = playlistThreeCached.nextCachedItemIndex(upwardsFrom: 7) else { XCTFail(); return }
-        XCTAssertEqual(next9, 8)
-        guard let next10 = playlistThreeCached.nextCachedItemIndex(beginningAt: 8) else { XCTFail(); return }
-        XCTAssertEqual(next10, 8)
-        
-        XCTAssertEqual(playlistThreeCached.nextCachedItemIndex(upwardsFrom: 8), nil)
-        XCTAssertEqual(playlistThreeCached.nextCachedItemIndex(beginningAt: 9), nil)
     }
     
     func testMovePlaylistSong_InvalidValues() {

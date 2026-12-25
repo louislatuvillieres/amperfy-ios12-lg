@@ -18,10 +18,6 @@ public enum LibrarySyncVersion: Int, Comparable, CustomStringConvertible {
         case .v11: return "v11"
         }
     }
-    public var isNewestVersion: Bool {
-        return self == Self.newestVersion
-    }
-    
     public static let newestVersion: LibrarySyncVersion = .v11
     public static let defaultValue: LibrarySyncVersion = .v6
     

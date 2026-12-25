@@ -170,15 +170,6 @@ public class LibraryStorage: PlayableFileCachable {
         return (try? context.count(for: request)) ?? 0
     }
     
-    public var albumWithoutSyncedSongsCount: Int {
-        let request: NSFetchRequest<AlbumMO> = AlbumMO.fetchRequest()
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(format: "%K == %i", #keyPath(AlbumMO.remoteStatus), RemoteStatus.available.rawValue),
-            NSPredicate(format: "%K == FALSE", #keyPath(AlbumMO.isSongsMetaDataSynced))
-        ])
-        return (try? context.count(for: request)) ?? 0
-    }
-    
     public var songCount: Int {
         return (try? context.count(for: SongMO.fetchRequest())) ?? 0
     }

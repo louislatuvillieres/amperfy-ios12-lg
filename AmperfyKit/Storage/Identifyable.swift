@@ -37,26 +37,3 @@ extension CoreDataIdentifyable {
         return fetchRequest
     }
 }
-
-extension Array where Element: Identifyable {
-    
-    func filterBy(searchText: String) -> [Element] {
-        let filteredArray = self.filter { element in
-            return element.identifier.isFoundBy(searchText: searchText)
-        }
-        return filteredArray
-    }
-    
-    func sortAlphabeticallyAscending() -> [Element] {
-        return self.sorted{
-            return $0.identifier.localizedStandardCompare($1.identifier) == ComparisonResult.orderedAscending
-        }
-    }
-    
-    func sortAlphabeticallyDescending() -> [Element] {
-        return self.sorted{
-            return $0.identifier.localizedStandardCompare($1.identifier) == ComparisonResult.orderedDescending
-        }
-    }
-    
-}

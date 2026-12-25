@@ -48,14 +48,6 @@ public class Playlist: Identifyable {
         return internalSortedPlaylistItems ?? [PlaylistItem]()
     }
     
-    private var internalSortedCachedPlaylistItems: [PlaylistItem]?
-    private func updateSortedCachedPlaylistItems() {
-        internalSortedCachedPlaylistItems = sortedPlaylistItems.filter{ return $0.playable?.isCached ?? false }
-    }
-    private var sortedCachedPlaylistItems: [PlaylistItem] {
-        if internalSortedCachedPlaylistItems == nil || isInternalArrayUpdateNeeded { updateInternalArrays() }
-        return internalSortedCachedPlaylistItems ?? [PlaylistItem]()
-    }
     public var items: [PlaylistItem] {
         return sortedPlaylistItems
     }
@@ -79,7 +71,6 @@ public class Playlist: Identifyable {
     private func updateInternalArrays() {
         isInternalArrayUpdateNeeded = false
         updateSortedPlaylistItems()
-        updateSortedCachedPlaylistItems()
         updateInternalPlayables()
     }
     
@@ -130,11 +121,6 @@ public class Playlist: Identifyable {
     public var isSmartPlaylist: Bool {
         return id.hasPrefix(Self.smartPlaylistIdPrefix)
     }
-    public var lastPlayableIndex: Int {
-        guard playables.count > 0 else { return 0 }
-        return playables.count-1
-    }
-
     public var info: String {
         var infoText = "Name: " + name + "\n"
         infoText += "Count: " + String(sortedPlaylistItems.count) + "\n"
@@ -151,44 +137,6 @@ public class Playlist: Identifyable {
             infoText += "\n"
         }
         return infoText
-    }
-    
-    public func previousCachedItemIndex(downwardsFrom: Int) -> Int? {
-        let cachedPlaylistItems = sortedCachedPlaylistItems
-        guard downwardsFrom <= playables.count, !cachedPlaylistItems.isEmpty else {
-            return nil
-        }
-        var previousIndex: Int? = nil
-        for item in cachedPlaylistItems.reversed() {
-            if item.order < downwardsFrom {
-                previousIndex = Int(item.order)
-                break
-            }
-        }
-        return previousIndex
-    }
-    
-    public func previousCachedItemIndex(beginningAt: Int) -> Int? {
-        return previousCachedItemIndex(downwardsFrom: beginningAt+1)
-    }
-    
-    public func nextCachedItemIndex(upwardsFrom: Int) -> Int? {
-        let cachedPlaylistItems = sortedCachedPlaylistItems
-        guard upwardsFrom < playables.count, !cachedPlaylistItems.isEmpty else {
-            return nil
-        }
-        var nextIndex: Int? = nil
-        for item in cachedPlaylistItems {
-            if item.order > upwardsFrom {
-                nextIndex = Int(item.order)
-                break
-            }
-        }
-        return nextIndex
-    }
-    
-    public func nextCachedItemIndex(beginningAt: Int) -> Int? {
-        return nextCachedItemIndex(upwardsFrom: beginningAt-1)
     }
     
     public func insert(playables playablesToInsert: [AbstractPlayable], index insertIndex: Int = 0) {
@@ -402,22 +350,4 @@ extension Playlist: Hashable, Equatable {
     public func hash(into hasher: inout Hasher) {
         hasher.combine(managedObject)
     }
-}
-
-extension Array where Element: Playlist {
-    
-    func filterRegualarPlaylists() -> [Element] {
-        let filteredArray = self.filter { element in
-            return !element.isSmartPlaylist
-        }
-        return filteredArray
-    }
-
-    func filterSmartPlaylists() -> [Element] {
-        let filteredArray = self.filter { element in
-            return element.isSmartPlaylist
-        }
-        return filteredArray
-    }
-    
 }

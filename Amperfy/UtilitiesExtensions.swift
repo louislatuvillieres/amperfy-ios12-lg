@@ -27,44 +27,6 @@ extension MarqueeLabel {
 }
 
 extension UIView {
-    static let forceTouchClickLimit: Float = 1.0
-
-    func normalizedForce(touches: Set<UITouch>) -> Float? {
-        guard is3DTouchAvailable, let touch = touches.first else { return nil }
-        let maximumForce = touch.maximumPossibleForce
-        let force = touch.force
-        let normalizedForce = (force / maximumForce)
-        return Float(normalizedForce)
-    }
-    
-    func isForceClicked(_ touches: Set<UITouch>) -> Bool {
-        guard let force = normalizedForce(touches: touches) else { return false }
-        if force < UIView.forceTouchClickLimit {
-            return false
-        } else {
-            return true
-        }
-    }
-    
-    var is3DTouchAvailable: Bool {
-        return  forceTouchCapability() == .available
-    }
-    
-    func forceTouchCapability() -> UIForceTouchCapability {
-        return UIApplication.shared.keyWindow?.rootViewController?.traitCollection.forceTouchCapability ?? .unknown
-    }
-    
-    public func setBackgroundBlur(style: UIBlurEffect.Style, backupBackgroundColor: UIColor = .backgroundColor) {
-        if #available(iOS 13.0, *) {
-            self.backgroundColor = UIColor.clear
-            let blurEffect = UIBlurEffect(style: .prominent)
-            let blurEffectView = UIVisualEffectView(effect: blurEffect)
-            blurEffectView.frame = self.frame
-            self.insertSubview(blurEffectView, at: 0)
-        } else {
-            self.backgroundColor = backupBackgroundColor
-        }
-    }
 }
 
 extension UITableView {
