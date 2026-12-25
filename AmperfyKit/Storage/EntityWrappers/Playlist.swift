@@ -18,8 +18,8 @@ public class Playlist: Identifyable {
     public init(library: LibraryStorage, managedObject: PlaylistMO) {
         self.library = library
         self.managedObject = managedObject
-        kvoToken = self.managedObject.observe(\.items, options: .new) { (playlist, change) in
-            self.isInternalArrayUpdateNeeded = true
+        kvoToken = self.managedObject.observe(\.items, options: .new) { [weak self] (playlist, change) in
+            self?.isInternalArrayUpdateNeeded = true
         }
     }
     
@@ -231,8 +231,8 @@ public class Playlist: Identifyable {
         playlistItem.playable = playable
     }
 
+    /// Used while parsing a server playlist: the parser sets the song count itself
     public func add(item: PlaylistItem) {
-        songCount += 1
         updateChangeDate()
         managedObject.addToItems(item.managedObject)
         isInternalArrayUpdateNeeded = true
@@ -279,7 +279,6 @@ public class Playlist: Identifyable {
         for item in items {
             if item.playable?.id == playable.id {
                 remove(at: Int(item.order))
-                songCount -= 1
                 break
             }
         }

@@ -78,6 +78,7 @@ class SsPlaylistSongsParserTest: AbstractSsParserTest {
     override func checkCorrectParsing() {
         library.saveContext()
         XCTAssertEqual(playlist.playables.count, 6)
+        XCTAssertEqual(playlist.songCount, 6)
         XCTAssertEqual(playlist.playables[0].id, "657")
         XCTAssertEqual(playlist.playables[1].id, "823")
         XCTAssertEqual(playlist.playables[2].id, "748")

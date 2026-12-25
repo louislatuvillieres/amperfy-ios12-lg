@@ -99,9 +99,8 @@ class PlaylistSelectorVC: SingleFetchedResultsTableViewController<PlaylistMO> {
         if let items = itemsToAdd {
             playlist.append(playables: items)
             if appDelegate.persistentStorage.settings.isOnlineMode {
-                appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+                appDelegate.uploadPlaylistChange { (context, syncer) in
                     let syncLibrary = LibraryStorage(context: context)
-                    let syncer = self.appDelegate.backendApi.createLibrarySyncer()
                     let playlistAsync = playlist.getManagedObject(in: context, library: syncLibrary)
                     let songsAsync = items.compactMap{ context.object(with: $0.objectID) as? SongMO }.compactMap{ Song(managedObject: $0) }
                     syncer.syncUpload(playlistToAddSongs: playlistAsync, songs: songsAsync, library: syncLibrary)

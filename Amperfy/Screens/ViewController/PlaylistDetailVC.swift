@@ -98,9 +98,8 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
         guard let name = name, !name.isEmpty, name != playlist.name else { return }
         playlist.name = name
         guard appDelegate.persistentStorage.settings.isOnlineMode else { return }
-        appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+        appDelegate.uploadPlaylistChange { (context, syncer) in
             let syncLibrary = LibraryStorage(context: context)
-            let syncer = self.appDelegate.backendApi.createLibrarySyncer()
             let playlistAsync = self.playlist.getManagedObject(in: context, library: syncLibrary)
             syncer.syncUpload(playlistToUpdateName: playlistAsync, library: syncLibrary)
         }
@@ -154,9 +153,8 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
             playlist.remove(at: indexPath.row)
             self.displayHeader()
             if appDelegate.persistentStorage.settings.isOnlineMode {
-                appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+                appDelegate.uploadPlaylistChange { (context, syncer) in
                     let syncLibrary = LibraryStorage(context: context)
-                    let syncer = self.appDelegate.backendApi.createLibrarySyncer()
                     let playlistAsync = self.playlist.getManagedObject(in: context, library: syncLibrary)
                     syncer.syncUpload(playlistToDeleteSong: playlistAsync, index: indexPath.row, library: syncLibrary)
                 }
@@ -168,12 +166,13 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
     override func tableView(_ tableView: UITableView, moveRowAt fromIndexPath: IndexPath, to: IndexPath) {
         noAnimationAtNextDataChange = true
         playlist.movePlaylistItem(fromIndex: fromIndexPath.row, to: to.row)
-        if appDelegate.persistentStorage.settings.isOnlineMode {
-            appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+        let songIds = playlist.playables.map { $0.id }
+        // An entry without a local song can't be sent: uploading the order would remove it from the server
+        if appDelegate.persistentStorage.settings.isOnlineMode, songIds.count == playlist.items.count {
+            appDelegate.uploadPlaylistChange { (context, syncer) in
                 let syncLibrary = LibraryStorage(context: context)
-                let syncer = self.appDelegate.backendApi.createLibrarySyncer()
                 let playlistAsync = self.playlist.getManagedObject(in: context, library: syncLibrary)
-                syncer.syncUpload(playlistToUpdateOrder: playlistAsync, library: syncLibrary)
+                syncer.syncUpload(playlistToUpdateOrder: playlistAsync, songIds: songIds, library: syncLibrary)
             }
         }
     }

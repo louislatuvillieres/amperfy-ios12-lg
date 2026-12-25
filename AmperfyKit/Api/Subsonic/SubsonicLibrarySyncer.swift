@@ -310,18 +310,18 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         subsonicServerApi.requestPlaylistUpdate(parserDelegate: updateResponseParser, playlist: playlist, songIndicesToRemove: [index], songIdsToAdd: [])
     }
     
-    func syncUpload(playlistToUpdateOrder playlist: Playlist, library: LibraryStorage) {
+    /// songIds: every song of the playlist in its new order, taken when the user made the change
+    func syncUpload(playlistToUpdateOrder playlist: Playlist, songIds: [String], library: LibraryStorage) {
         guard isSyncAllowed else { return }
         os_log("Upload OrderChange on playlist \"%s\"", log: log, type: .info, playlist.name)
         // A single call with every song overflows the reverse proxy URL limit (HTTP 414) on big playlists, so send chunks.
         // Append the new order first, then drop the old entries from the front:
         // an interrupted upload leaves duplicates on the server, never an emptied playlist.
         let chunkSize = 50
-        let oldSongCount = playlist.songCount
-        for songIdsChunk in playlist.playables.compactMap({ $0.id }).chunked(intoSubarraySize: chunkSize) {
+        for songIdsChunk in songIds.chunked(intoSubarraySize: chunkSize) {
             guard uploadPlaylistUpdate(playlist: playlist, songIndicesToRemove: [], songIdsToAdd: songIdsChunk) else { return }
         }
-        var songsLeftToRemove = oldSongCount
+        var songsLeftToRemove = songIds.count
         while songsLeftToRemove > 0 {
             let removeCount = min(chunkSize, songsLeftToRemove)
             guard uploadPlaylistUpdate(playlist: playlist, songIndicesToRemove: Array(0..<removeCount), songIdsToAdd: []) else { return }

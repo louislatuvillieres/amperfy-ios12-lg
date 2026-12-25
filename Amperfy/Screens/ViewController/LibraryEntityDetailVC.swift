@@ -419,9 +419,8 @@ class LibraryEntityDetailVC: UIViewController {
             let alert = UIAlertController(title: "Delete \"\(playlist.name)\"?", message: "The playlist is also deleted on the server.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { _ in
                 let appDelegate = self.appDelegate!
-                appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
+                appDelegate.uploadPlaylistChange { (context, syncer) in
                     let syncLibrary = LibraryStorage(context: context)
-                    let syncer = appDelegate.backendApi.createLibrarySyncer()
                     let playlistAsync = playlist.getManagedObject(in: context, library: syncLibrary)
                     syncer.syncUpload(playlistToDelete: playlistAsync)
                     // Delete locally only once the upload has read the playlist: a deleted object can't be faulted in

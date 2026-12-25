@@ -315,6 +315,20 @@ class PlaylistTest: XCTestCase {
         XCTAssertEqual(defaultPlaylist.items[3].order, 3)
     }
     
+    func testRemoveFirstOccurrenceOfSong_SongCount() {
+        guard let song1 = library.getSong(id: cdHelper.seeder.songs[1].id) else { XCTFail(); return }
+        let playlist = library.createPlaylist()
+        playlist.append(playables: [song1, song1, song1])
+        playlist.remove(firstOccurrenceOfPlayable: song1)
+        XCTAssertEqual(playlist.items.count, 2)
+        XCTAssertEqual(playlist.songCount, 2)
+    }
+    
+    func testPlaylistIsReleased() {
+        weak var playlist = library.createPlaylist()
+        XCTAssertNil(playlist)
+    }
+    
     func testRemoveFirstOccurrenceOfSong_NoChange() {
         guard let song6 = library.getSong(id: cdHelper.seeder.songs[6].id) else { XCTFail(); return }
         defaultPlaylist.remove(firstOccurrenceOfPlayable: song6)

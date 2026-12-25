@@ -144,6 +144,22 @@ extension BasicTableViewController {
     }
 }
 
+extension AppDelegate {
+    private static let playlistUploadQueue = DispatchQueue(label: "PlaylistUpload")
+    
+    /// One upload at a time, in the order of the edits: the server removes songs by their position
+    func uploadPlaylistChange(_ upload: @escaping (NSManagedObjectContext, LibrarySyncer) -> Void) {
+        let persistentContainer = persistentStorage.persistentContainer
+        let backendApi = self.backendApi
+        Self.playlistUploadQueue.async {
+            let context = persistentContainer.newBackgroundContext()
+            context.performAndWait {
+                upload(context, backendApi.createLibrarySyncer())
+            }
+        }
+    }
+}
+
 class BasicTableViewController: UITableViewController {
     
     private static let swipeButtonColors: [UIColor] = [.appAccent, .systemPurple, .systemGreen, .systemGray]

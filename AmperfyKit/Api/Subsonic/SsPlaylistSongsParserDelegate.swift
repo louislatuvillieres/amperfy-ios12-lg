@@ -27,9 +27,6 @@ class SsPlaylistSongsParserDelegate: SsSongParserDelegate {
             if let attributePlaylistName = attributeDict["name"] {
                 playlist.name = attributePlaylistName
             }
-            if let attributeSongCount = attributeDict["songCount"], let songCount = Int(attributeSongCount) {
-                playlist.songCount = songCount
-            }
         }
         
         if elementName == "entry" {
@@ -54,6 +51,7 @@ class SsPlaylistSongsParserDelegate: SsSongParserDelegate {
         switch(elementName) {
         case "playlist":
             playlist.invalidateCachedItems()
+            playlist.songCount = parsedCount
             if items.count > parsedCount {
                 for i in Array(parsedCount...items.count-1) {
                     library.deletePlaylistItem(item: items[i])
