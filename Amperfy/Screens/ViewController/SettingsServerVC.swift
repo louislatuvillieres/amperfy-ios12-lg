@@ -44,6 +44,9 @@ class SettingsServerVC: UITableViewController {
                         if isValid {
                             self.appDelegate.persistentStorage.loginCredentials = loginCredentials
                             self.appDelegate.backendProxy.provideCredentials(credentials: loginCredentials)
+                            // Downloads pause when the server refuses the old password
+                            self.appDelegate.playableDownloadManager.start()
+                            self.appDelegate.artworkDownloadManager.start()
                             let alert = UIAlertController(title: "Successful", message: "Password updated!", preferredStyle: .alert)
                             alert.addAction(UIAlertAction(title: "Close", style: .default))
                             alert.pruneNegativeWidthConstraintsToAvoidFalseConstraintWarnings()
