@@ -16,7 +16,6 @@ public protocol ParsedObjectNotifiable {
 
 public protocol SyncCallbacks: ParsedObjectNotifiable {
     func notifySyncStarted(ofType parsedObjectType: ParsedObjectType)
-    func notifySyncFinished()
 }
 
 public protocol LibrarySyncer {
@@ -26,7 +25,8 @@ public protocol LibrarySyncer {
     var genreCount: Int { get }
     var playlistCount: Int { get }
     var podcastCount: Int { get }
-    func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?)
+    /// False when the server didn't answer every request: the library is incomplete
+    func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?) -> Bool
     func sync(genre: Genre, library: LibraryStorage)
     func sync(artist: Artist, library: LibraryStorage)
     func sync(album: Album, library: LibraryStorage)

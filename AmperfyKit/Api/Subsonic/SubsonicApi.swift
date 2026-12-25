@@ -14,6 +14,10 @@ class SubsonicApi  {
         set { subsonicServerApi.authType = newValue }
     }
     
+    var isTokenLoginRefused: Bool {
+        return subsonicServerApi.isTokenLoginRefused
+    }
+    
 }
     
 extension SubsonicApi: BackendApi {

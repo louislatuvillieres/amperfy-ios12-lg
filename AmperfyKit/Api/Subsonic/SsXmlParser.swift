@@ -6,6 +6,10 @@ class SsXmlParser: GenericXmlParser {
     // False for no data, HTML proxy error pages and truncated bodies: never delete local data based on such a response
     private(set) var isValidResponse = false
     private var isResponseStatusOk = false
+    /// The server itself answered, even with an error: neither a lost connection nor a proxy page
+    var isServerAnswer: Bool {
+        return isValidResponse || error != nil
+    }
 
     override func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String]) {
         super.parser(parser, didStartElement: elementName, namespaceURI: namespaceURI, qualifiedName: qName, attributes: attributeDict)

@@ -48,6 +48,24 @@ class HelperTest: XCTestCase {
         }
     }
     
+    func testSyncWithoutServerIsNotReportedAsComplete() {
+        let api = SubsonicServerApi(eventLogger: EventLogger(persistentContainer: cdHelper.persistentContainer))
+        api.serverApiVersion = SubsonicVersion(major: 1, minor: 16, patch: 1)
+        api.provideCredentials(credentials: LoginCredentials(serverUrl: "https://localhost:1", username: "user", password: "password"))
+        let syncer = SubsonicLibrarySyncer(subsonicServerApi: api)
+        XCTAssertFalse(syncer.sync(currentContext: cdHelper.persistentContainer.viewContext, persistentContainer: cdHelper.persistentContainer, statusNotifyier: nil))
+    }
+    
+    func testLegacyLoginWithUnknownServerVersionDoesNotSendAToken() {
+        let api = SubsonicServerApi(eventLogger: EventLogger(persistentContainer: cdHelper.persistentContainer))
+        api.authType = .legacy
+        api.provideCredentials(credentials: LoginCredentials(serverUrl: "https://localhost:1", username: "user", password: "password"))
+        guard let song = library.getSongs().first, let url = api.generateUrl(forStreamingPlayable: song) else { XCTFail(); return }
+        let names = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map { $0.name } ?? []
+        XCTAssertTrue(names.contains("p"))
+        XCTAssertFalse(names.contains("t"))
+    }
+    
     func testSeeder() {
         XCTAssertEqual(library.getArtists().count, cdHelper.seeder.artists.count)
         XCTAssertEqual(library.getAlbums().count, cdHelper.seeder.albums.count)

@@ -50,6 +50,8 @@ class SubsonicServerApi {
     private let eventLogger: EventLogger
     private var credentials: LoginCredentials?
     private var isValidCredentials = false
+    /// The server asked for the password itself instead of a token (Subsonic error 41)
+    private(set) var isTokenLoginRefused = false
     
     init(eventLogger: EventLogger) {
         self.eventLogger = eventLogger
@@ -75,6 +77,10 @@ class SubsonicServerApi {
     
     private func determeClientApiVersionToUse(providedCredentials: LoginCredentials? = nil) {
         if serverApiVersion == nil {
+            if authType == .legacy { clientApiVersion = SubsonicServerApi.defaultClientApiVersionPreToken }
+            // Asking for the version waits for the server. The main thread goes on with the default version,
+            // the next request in the background asks.
+            guard !Thread.isMainThread else { return }
             serverApiVersion = requestServerApiVersion(providedCredentials: providedCredentials)
             guard authType != .legacy else {
                 os_log("Client API legacy login", log: log, type: .info)
@@ -165,6 +171,7 @@ class SubsonicServerApi {
         let curDelegate = SsPingParserDelegate()
         parser.delegate = curDelegate
         let success = parser.parse()
+        isTokenLoginRefused = curDelegate.error?.asSubsonicError == .tokenAuthenticationNotSupported
         
         if let error = parser.parserError {
             os_log("Error during login parsing: %s", log: log, type: .error, error.localizedDescription)

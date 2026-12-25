@@ -41,8 +41,9 @@ public class ScrobbleSyncer {
     }
     
     private func uploadInBackground() {
+        // Entered before the async hop so stopAndWait() always waits for this run
+        activeDispatchGroup.enter()
         DispatchQueue.global().async {
-            self.activeDispatchGroup.enter()
             os_log("start", log: self.log, type: .info)
             
             while self.isRunning, self.persistentStorage.settings.isOnlineMode, Reachability.isConnectedToNetwork() {

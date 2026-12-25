@@ -44,7 +44,7 @@ class SettingsServerVC: UITableViewController {
                     DispatchQueue.main.async {
                         if isValid {
                             self.appDelegate.persistentStorage.loginCredentials = loginCredentials
-                            self.appDelegate.backendProxy.authenticate(credentials: loginCredentials)
+                            self.appDelegate.backendProxy.provideCredentials(credentials: loginCredentials)
                             let alert = UIAlertController(title: "Successful", message: "Password updated!", preferredStyle: .alert)
                             alert.addAction(UIAlertAction(title: "Close", style: .default))
                             alert.pruneNegativeWidthConstraintsToAvoidFalseConstraintWarnings()

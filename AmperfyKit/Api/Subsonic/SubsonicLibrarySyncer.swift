@@ -22,7 +22,7 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         self.subsonicServerApi = subsonicServerApi
     }
     
-    func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?) {
+    func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?) -> Bool {
         let taskGroup = ConcurrentTaskGroup(taskSlotsCount: 5)
         let syncLibrary = LibraryStorage(context: currentContext)
 
@@ -39,16 +39,23 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         let artistParser = SsArtistParserDelegate(library: syncLibrary, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi, parseNotifier: statusNotifyier)
         subsonicServerApi.requestArtists(parserDelegate: artistParser)
         syncLibrary.saveContext()
+        guard artistParser.isValidResponse else { return false }
          
         let artists = syncLibrary.getArtists().filter{ !$0.id.isEmpty }
         albumCount = artists.count
         statusNotifyier?.notifySyncStarted(ofType: .album)
+        let failureLock = NSLock()
+        var failureCount = 0
         let artistBatches = artists.chunked(intoSubarrayCount: taskGroup.maxTaskSlots)
         for artistBatch in artistBatches {
             taskGroup.waitForSlot()
             persistentContainer.performBackgroundTask() { (context) in
                 let batchLibrary = LibraryStorage(context: context)
                 for artist in artistBatch {
+                    failureLock.lock()
+                    let isServerGone = failureCount >= taskGroup.maxTaskSlots
+                    failureLock.unlock()
+                    guard !isServerGone else { break }
                     let artistMO = try! context.existingObject(with: artist.managedObject.objectID) as! ArtistMO
                     let artistContext = Artist(managedObject: artistMO)
                     let syncWaveMO = try! context.existingObject(with: syncWave.managedObject.objectID) as! SyncWaveMO
@@ -56,6 +63,11 @@ class SubsonicLibrarySyncer: LibrarySyncer {
                     let albumDelegate = SsAlbumParserDelegate(library: batchLibrary, syncWave: syncWaveContext, subsonicUrlCreator: self.subsonicServerApi, parseNotifier: statusNotifyier)
                     albumDelegate.guessedArtist = artistContext
                     self.subsonicServerApi.requestArtist(parserDelegate: albumDelegate, id: artistContext.id)
+                    if !albumDelegate.isServerAnswer {
+                        failureLock.lock()
+                        failureCount += 1
+                        failureLock.unlock()
+                    }
                     statusNotifyier?.notifyParsedObject(ofType: .album)
                 }
                 batchLibrary.saveContext()
@@ -94,7 +106,7 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         
         syncWave.syncState = .Done
         syncLibrary.saveContext()
-        statusNotifyier?.notifySyncFinished()
+        return failureCount == 0 && genreParser.isServerAnswer && playlistParser.isServerAnswer
     }
     
     func sync(genre: Genre, library: LibraryStorage) {

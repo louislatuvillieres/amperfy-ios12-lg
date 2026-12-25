@@ -67,7 +67,7 @@ public class BackendProxy {
         }
     }
  
-    private lazy var subsonicApi: BackendApi = {
+    private lazy var subsonicApi: SubsonicApi = {
         let api = SubsonicApi(subsonicServerApi: SubsonicServerApi(eventLogger: eventLogger))
         api.authType = .autoDetect
         return api
@@ -82,6 +82,7 @@ public class BackendProxy {
         self.eventLogger = eventLogger
     }
 
+    /// Waits for the server: not for the main thread
     public func login(apiType: BackenApiType, credentials: LoginCredentials) throws -> BackenApiType {
         try checkServerReachablity(credentials: credentials)
         if apiType == .notDetected || apiType == .subsonic {
@@ -91,7 +92,8 @@ public class BackendProxy {
                 return .subsonic
             }
         }
-        if apiType == .notDetected || apiType == .subsonic_legacy {
+        // The legacy login puts the password in the URL: only when chosen, or when the server refuses tokens
+        if apiType == .subsonic_legacy || (apiType == .notDetected && subsonicApi.isTokenLoginRefused) {
             subsonicLegacyApi.authenticate(credentials: credentials)
             if subsonicLegacyApi.isAuthenticated() {
                 selectedApi = .subsonic_legacy

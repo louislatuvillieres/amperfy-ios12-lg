@@ -62,7 +62,7 @@ class MOCK_LibrarySyncer: LibrarySyncer {
     var genreCount: Int = 0
     var playlistCount: Int = 0
     var podcastCount: Int = 0
-    func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?) {}
+    func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?) -> Bool { return true }
     func sync(genre: Genre, library: LibraryStorage) {}
     func sync(artist: Artist, library: LibraryStorage) {}
     func sync(album: Album, library: LibraryStorage) {}

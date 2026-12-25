@@ -83,7 +83,7 @@ class SettingsServerURLsVC: UITableViewController {
             
             let newCredentials = LoginCredentials(serverUrl: serverURLs[indexPath.row], username: currentCredentials.username, password: currentCredentials.password, backendApi: currentCredentials.backendApi)
             self.appDelegate.persistentStorage.loginCredentials = newCredentials
-            self.appDelegate.backendProxy.authenticate(credentials: newCredentials)
+            self.appDelegate.backendProxy.provideCredentials(credentials: newCredentials)
         }
         reload()
     }
@@ -163,6 +163,7 @@ class SettingsServerURLsVC: UITableViewController {
                             self.appDelegate.persistentStorage.alternativeServerURLs = currentAltUrls
                         }
                         self.appDelegate.persistentStorage.loginCredentials = credentials
+                        self.appDelegate.backendProxy.provideCredentials(credentials: credentials)
                         self.reload()
     
                         let alert = UIAlertController(title: "Successful", message: "Alternative URL added.", preferredStyle: .alert)

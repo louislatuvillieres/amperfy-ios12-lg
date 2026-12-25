@@ -76,9 +76,22 @@ class LoginVC: UIViewController {
         }
 
         let credentials = LoginCredentials(serverUrl: serverUrl, username: username, password: password)
+        let apiType = selectedApiType
+        view.isUserInteractionEnabled = false
+        loginButton.alpha = 0.5
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try self.appDelegate.backendProxy.login(apiType: apiType, credentials: credentials) }
+            DispatchQueue.main.async {
+                self.view.isUserInteractionEnabled = true
+                self.loginButton.alpha = 1
+                self.finishLogin(credentials: credentials, result: result)
+            }
+        }
+    }
+    
+    private func finishLogin(credentials: LoginCredentials, result: Result<BackenApiType, Error>) {
         do {
-            let authenticatedApi = try appDelegate.backendProxy.login(apiType: selectedApiType,credentials: credentials)
-            credentials.backendApi = authenticatedApi
+            credentials.backendApi = try result.get()
             appDelegate.persistentStorage.loginCredentials = credentials
             performSegue(withIdentifier: "toSync", sender: self)
         } catch let e as AuthenticationError {

@@ -26,6 +26,11 @@ class SyncVC: UIViewController {
     }
     
     override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        startSync()
+    }
+    
+    private func startSync() {
         self.appDelegate.eventLogger.supressAlerts = true
         self.appDelegate.scrobbleSyncer.stopAndWait()
         self.appDelegate.backgroundLibrarySyncer.stopAndWait()
@@ -36,14 +41,36 @@ class SyncVC: UIViewController {
         self.appDelegate.reinit()
         
         appDelegate.persistentStorage.persistentContainer.performBackgroundTask() { (context) in
-            self.syncer = self.appDelegate.backendApi.createLibrarySyncer()
-            self.syncer?.sync(currentContext: context, persistentContainer: self.appDelegate.persistentStorage.persistentContainer, statusNotifyier: self)
-            self.appDelegate.persistentStorage.librarySyncVersion = .newestVersion
-            self.appDelegate.persistentStorage.isLibrarySynced = true
-            self.appDelegate.playableDownloadManager.start()
-            self.appDelegate.artworkDownloadManager.start()
-            self.appDelegate.backgroundLibrarySyncer.start()
+            let syncer = self.appDelegate.backendApi.createLibrarySyncer()
+            self.syncer = syncer
+            let isComplete = syncer.sync(currentContext: context, persistentContainer: self.appDelegate.persistentStorage.persistentContainer, statusNotifyier: self)
+            DispatchQueue.main.async {
+                if isComplete {
+                    self.finishSync()
+                } else {
+                    self.showIncompleteSyncAlert()
+                }
+            }
         }
+    }
+    
+    private func showIncompleteSyncAlert() {
+        let alert = UIAlertController(title: "Sync incomplete", message: "The server did not answer every request. Parts of your library are missing.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Try Again", style: .default) { _ in self.startSync() })
+        alert.addAction(UIAlertAction(title: "Continue Anyway", style: .cancel) { _ in self.finishSync() })
+        alert.pruneNegativeWidthConstraintsToAvoidFalseConstraintWarnings()
+        present(alert, animated: true)
+    }
+    
+    private func finishSync() {
+        appDelegate.persistentStorage.librarySyncVersion = .newestVersion
+        appDelegate.persistentStorage.isLibrarySynced = true
+        appDelegate.playableDownloadManager.start()
+        appDelegate.artworkDownloadManager.start()
+        appDelegate.backgroundLibrarySyncer.start()
+        appDelegate.isKeepScreenAlive = false
+        appDelegate.eventLogger.supressAlerts = false
+        performSegue(withIdentifier: "toLibrary", sender: self)
     }
     
     private func updateSyncInfo(infoText: String? = nil, percentParsed: Float = 0.0) {
@@ -107,14 +134,6 @@ extension SyncVC: SyncCallbacks {
             self.updateSyncInfo(infoText: "Syncing podcasts ...", percentParsed: 0.0)
         }
         syncSemaphore.signal()
-    }
-    
-    func notifySyncFinished() {
-        DispatchQueue.main.async { [weak self] in
-            self?.appDelegate.isKeepScreenAlive = false
-            self?.appDelegate.eventLogger.supressAlerts = false
-            self?.performSegue(withIdentifier: "toLibrary", sender: self)
-        }
     }
     
 }

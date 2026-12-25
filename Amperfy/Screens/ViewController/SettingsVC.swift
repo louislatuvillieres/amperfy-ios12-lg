@@ -42,21 +42,33 @@ class SettingsVC: UITableViewController {
         let alert = UIAlertController(title: "Reset app data", message: "Are you sure to reset app data?", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Yes", style: .destructive , handler: { _ in
             self.appDelegate.player.stop()
-            self.appDelegate.scrobbleSyncer.stopAndWait()
-            self.appDelegate.artworkDownloadManager.stopAndWait()
-            self.appDelegate.playableDownloadManager.stopAndWait()
-            self.appDelegate.persistentStorage.context.reset()
-            self.appDelegate.persistentStorage.loginCredentials = nil
-            self.appDelegate.library.cleanStorage()
-            self.appDelegate.persistentStorage.isLibrarySyncInfoReadByUser = false
-            self.appDelegate.persistentStorage.isLibrarySynced = false
-            self.deleteViewControllerCaches()
-            self.appDelegate.reinit()
-            self.performSegue(withIdentifier: Segues.toLogin.rawValue, sender: nil)
+            self.appDelegate.window?.isUserInteractionEnabled = false
+            // Running syncs may still wait for the server: nothing may write into the emptied library afterwards
+            DispatchQueue.global(qos: .userInitiated).async {
+                self.appDelegate.scrobbleSyncer.stopAndWait()
+                self.appDelegate.backgroundLibrarySyncer.stopAndWait()
+                self.appDelegate.artworkDownloadManager.stopAndWait()
+                self.appDelegate.playableDownloadManager.stopAndWait()
+                DispatchQueue.main.async {
+                    self.appDelegate.window?.isUserInteractionEnabled = true
+                    self.resetApp()
+                }
+            }
         }))
         alert.addAction(UIAlertAction(title: "No", style: .default , handler: nil))
         alert.pruneNegativeWidthConstraintsToAvoidFalseConstraintWarnings()
         self.present(alert, animated: true)
+    }
+    
+    private func resetApp() {
+        appDelegate.persistentStorage.context.reset()
+        appDelegate.persistentStorage.loginCredentials = nil
+        appDelegate.library.cleanStorage()
+        appDelegate.persistentStorage.isLibrarySyncInfoReadByUser = false
+        appDelegate.persistentStorage.isLibrarySynced = false
+        deleteViewControllerCaches()
+        appDelegate.reinit()
+        performSegue(withIdentifier: Segues.toLogin.rawValue, sender: nil)
     }
     
     private func deleteViewControllerCaches() {
