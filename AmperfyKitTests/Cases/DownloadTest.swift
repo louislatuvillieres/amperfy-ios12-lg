@@ -253,8 +253,12 @@ class DownloadTest: XCTestCase {
         queue.context.performAndWait {
             add(songs[0])
             guard let download = queue.nextDownload() else { XCTFail(); return }
-            XCTAssertThrowsError(try playableDelegate.prepareDownload(download: download, reservedBytes: Int64.max / 2, context: queue.context)) {
-                XCTAssertEqual($0 as? DownloadError, .notEnoughStorage)
+            // Not XCTAssertThrowsError: its "try" makes the block throwing, which picks the iOS 15 performAndWait
+            do {
+                _ = try playableDelegate.prepareDownload(download: download, reservedBytes: Int64.max / 2, context: queue.context)
+                XCTFail()
+            } catch {
+                XCTAssertEqual(error as? DownloadError, .notEnoughStorage)
             }
         }
     }
