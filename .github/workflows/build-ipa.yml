@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       # Force every target (Carthage frameworks included) to iOS 12
@@ -29,12 +29,12 @@ jobs:
           EOF
 
       - name: Install tools
-        # Prebuilt ldid: Homebrew builds it from source on Intel runners and its openssl link step fails
+        # Prebuilt ldid, pinned by checksum; the binary must match the runner architecture (arm64)
         run: |
           command -v carthage || brew install carthage
-          curl -fsSL -o /usr/local/bin/ldid "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64"
-          echo "d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6  /usr/local/bin/ldid" | shasum -a 256 -c -
-          chmod +x /usr/local/bin/ldid
+          curl -fsSL -o /opt/homebrew/bin/ldid "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_arm64"
+          echo "99b8c3052c188184e259b9c512f8ceb7c40ca89e44c99bb96b38c4bd635ff4df  /opt/homebrew/bin/ldid" | shasum -a 256 -c -
+          chmod +x /opt/homebrew/bin/ldid
           ldid 2>&1 | head -1 || true
 
       - name: Cache Carthage
