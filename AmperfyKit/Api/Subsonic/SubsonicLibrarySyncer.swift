@@ -327,6 +327,15 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         guard isSyncAllowed else { return }
         os_log("Upload OrderChange on playlist \"%s\"", log: log, type: .info, playlist.name)
         // A single call with every song overflows the reverse proxy URL limit (HTTP 414) on big playlists, so send chunks.
+        // The entries to drop are counted from the front: with other songs on the server that would remove the wrong ones
+        let serverSongs = SsPlaylistSongIdsParserDelegate()
+        subsonicServerApi.requestPlaylistSongs(parserDelegate: serverSongs, id: playlist.id)
+        guard serverSongs.isValidResponse else { return }
+        guard serverSongs.songIds.sorted() == songIds.sorted() else {
+            subsonicServerApi.reportPlaylistChangedOnServer(playlist: playlist)
+            syncDown(playlist: playlist, library: library)
+            return
+        }
         // Append the new order first, then drop the old entries from the front:
         // an interrupted upload leaves duplicates on the server, never an emptied playlist.
         let chunkSize = 50

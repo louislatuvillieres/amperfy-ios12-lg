@@ -65,3 +65,17 @@ class SsPlaylistSongsParserDelegate: SsSongParserDelegate {
     }
     
 }
+
+/// Only reads which songs the server has in a playlist, nothing is stored
+class SsPlaylistSongIdsParserDelegate: SsXmlParser {
+    
+    private(set) var songIds = [String]()
+    
+    override func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String]) {
+        super.parser(parser, didStartElement: elementName, namespaceURI: namespaceURI, qualifiedName: qName, attributes: attributeDict)
+        if elementName == "entry", let id = attributeDict["id"] {
+            songIds.append(id)
+        }
+    }
+    
+}

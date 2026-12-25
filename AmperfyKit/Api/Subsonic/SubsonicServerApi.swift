@@ -375,6 +375,10 @@ class SubsonicServerApi {
         return errorParser.error
     }
 
+    func reportPlaylistChangedOnServer(playlist: Playlist) {
+        eventLogger.info(topic: "Playlist Sync", statusCode: .internalError, message: "Playlist \"\(playlist.name)\" was changed on the server in the meantime. It is reloaded, please change the order again.", displayPopup: true)
+    }
+
     func requestPlaylistUpdate(parserDelegate: SsXmlParser, playlist: Playlist, songIndicesToRemove: [Int], songIdsToAdd: [String]) {
         guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "updatePlaylist") else { return }
         urlComp.addQueryItem(name: "playlistId", value: playlist.id)

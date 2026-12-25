@@ -152,5 +152,15 @@ class SsPlaylistSongsParserTest: AbstractSsParserTest {
         XCTAssertEqual(song.artwork?.type, "")
         XCTAssertEqual(song.artwork?.id, "783")
     }
+    
+    func testServerSongIds() {
+        let idsParser = SsPlaylistSongIdsParserDelegate()
+        let parser = XMLParser(data: xmlData!)
+        parser.delegate = idsParser
+        parser.parse()
+        XCTAssertTrue(idsParser.isValidResponse)
+        XCTAssertEqual(idsParser.songIds.count, 6)
+        XCTAssertEqual(idsParser.songIds.last, "805")
+    }
 
 }
