@@ -77,7 +77,7 @@ public class AmperKit {
         let requestManager = DownloadRequestManager(persistentStorage: persistentStorage, downloadDelegate: dlDelegate)
         let dlManager = DownloadManager(name: "PlayableDownloader", persistentStorage: persistentStorage, requestManager: requestManager, downloadDelegate: dlDelegate, notificationHandler: notificationHandler, eventLogger: eventLogger)
         
-        dlManager.backgroundTransferCount = 50
+        dlManager.backgroundTransferCount = 200
         
         let configuration = URLSessionConfiguration.background(withIdentifier: "\(Bundle.main.bundleIdentifier!).PlayableDownloader.background")
         configuration.timeoutIntervalForRequest = 5 * 60 // a server needs time to start a transcode
@@ -93,6 +93,7 @@ public class AmperKit {
         requestManager.context.performAndWait { requestManager.clearAllDownloadsIfAllHaveFinished() }
         let dlManager = DownloadManager(name: "ArtworkDownloader", persistentStorage: persistentStorage, requestManager: requestManager, downloadDelegate: dlDelegate, notificationHandler: notificationHandler, eventLogger: eventLogger)
         dlManager.isFailWithPopupError = false
+        dlManager.isMissingFileNormal = true
         
         dlManager.preDownloadIsValidCheck = { (object: Downloadable) -> Bool in
             guard let artwork = object as? Artwork else { return false }

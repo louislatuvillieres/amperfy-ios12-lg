@@ -24,7 +24,7 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         return 4
     }
 
-    func connectToServer() -> Bool {
+    func connectToServer() -> ServerAnswer {
         return backendApi.connect()
     }
 
@@ -59,12 +59,16 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         guard let playable = download.element as? AbstractPlayable else {
             throw DownloadError.fetchFailed
         }
-        let storedFileURL = try PlayableFileStore.store(fileAt: fileURL, forId: playable.id)
+        _ = try PlayableFileStore.store(fileAt: fileURL, forId: playable.id)
         let library = LibraryStorage(context: context)
         if !playable.isCached {
             library.createPlayableFile().info = playable
         }
-        artworkExtractor.extractEmbeddedArtwork(library: library, playable: playable, fileURL: storedFileURL)
+    }
+    
+    func processStoredDownload(download: Download, context: NSManagedObjectContext) {
+        guard let playable = download.element as? AbstractPlayable, let fileURL = PlayableFileStore.url(forId: playable.id) else { return }
+        artworkExtractor.extractEmbeddedArtwork(library: LibraryStorage(context: context), playable: playable, fileURL: fileURL)
     }
     
     func failedDownload(download: Download, context: NSManagedObjectContext) {

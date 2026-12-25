@@ -3,7 +3,25 @@ import CoreData
 
 public typealias CompleteHandlerBlock = () -> ()
 
+/// What the queue does right now, for the Downloads screen
+public struct DownloadActivity {
+    public enum State: Equatable {
+        case running
+        case noConnection
+        case serverUnreachable(retryDate: Date)
+        /// Only songs that failed before are left
+        case retryingFailed(retryDate: Date)
+        case loginRefused
+        case storageFull
+    }
+    public var state = State.running
+    /// Since the app started
+    public var receivedBytes: Int64 = 0
+}
+
 public protocol DownloadManageable {
+    /// Can be read from any thread
+    var activity: DownloadActivity { get }
     var backgroundFetchCompletionHandler: CompleteHandlerBlock? { get set }
     /// Something on screen or about to be played: goes ahead of the bulk downloads
     func download(object: Downloadable)
@@ -26,14 +44,20 @@ public protocol DownloadManageable {
 public protocol DownloadManagerDelegate {
     var requestPredicate: NSPredicate { get }
     var parallelDownloadsCount: Int { get }
-    /// The one call that may wait for the server, so it never comes from the context's queue. False when there is no answer.
-    func connectToServer() -> Bool
+    /// The one call that may wait for the server, so it never comes from the context's queue
+    func connectToServer() -> ServerAnswer
     /// .noConnectivity and .notEnoughStorage pause the whole queue, any other error fails this download only
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL
     func validateDownloadedFile(at fileURL: URL) -> ResponseError?
     /// The file is deleted by the system afterwards: move it or read it
     func completedDownload(download: Download, fileURL: URL, context: NSManagedObjectContext) throws
+    /// Slow work on the stored file: the next transfers are already running
+    func processStoredDownload(download: Download, context: NSManagedObjectContext)
     func failedDownload(download: Download, context: NSManagedObjectContext)
+}
+
+extension DownloadManagerDelegate {
+    public func processStoredDownload(download: Download, context: NSManagedObjectContext) { }
 }
 
 public protocol Downloadable: CustomEquatable {

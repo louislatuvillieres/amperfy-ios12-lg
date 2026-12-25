@@ -9,27 +9,23 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
         let isEmpty = (location.fileSizeInByte ?? 0) == 0
         // Not from the server: the sign-in page of a Wi-Fi hotspot, or a proxy
         let isWebPage = downloadTask.response?.mimeType == "text/html"
+        let error: DownloadError?
+        switch statusCode {
+        case 200..<300: error = isEmpty ? .emptyFile : isWebPage ? .webPage : nil
+        default: error = .httpStatus(statusCode)
+        }
         // The file is gone when this method returns, so wait for the context
         requestManager.context.performAndWait {
+            var storedDownload: Download?
             if let download = unfinishedDownload(of: downloadTask) {
-                switch statusCode {
-                case 200..<300 where isEmpty:
-                    fail(download: download, error: .emptyFile)
-                case 200..<300 where isWebPage:
-                    os_log("Received a web page instead of the file", log: log, type: .error)
-                    retryLater(download: download)
-                case 200..<300:
-                    finish(download: download, fileURL: location)
-                // 412 and 416: the file changed since the interrupted transfer, the next try starts over
-                case 408, 412, 416, 429, 500...:
-                    os_log("Download failed with HTTP status code: %d", log: log, type: .error, statusCode)
-                    retryLater(download: download)
-                default:
-                    os_log("Download failed with HTTP status code: %d", log: log, type: .error, statusCode)
-                    fail(download: download, error: .fetchFailed)
+                if let error = error {
+                    handleFailure(of: download, error: error)
+                } else if finish(download: download, fileURL: location) {
+                    storedDownload = download
                 }
             }
             startNextDownloads()
+            if let download = storedDownload { processStored(download: download) }
             requestManager.context.reset()
         }
     }
@@ -43,7 +39,14 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
         let resumeData = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
         perform {
             guard let download = self.unfinishedDownload(of: task), !self.isOutdated(task: task, of: download) else { return }
-            self.retryLater(download: download, resumeData: resumeData)
+            if (error.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int) == NSURLErrorCancelledReasonUserForceQuitApplication {
+                // Nothing went wrong: the user closed the app
+                download.reset()
+                LibraryStorage(context: self.requestManager.context).saveContext()
+            } else {
+                self.retryLater(download: download, error: .transferInterrupted, resumeData: resumeData)
+            }
+            self.startNextDownloads()
         }
     }
     
@@ -59,6 +62,7 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
                     downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
+        updateActivity { $0.receivedBytes += bytesWritten }
         // Called for every chunk: only every 10 % reach the database. The end is handled by didFinishDownloadingTo.
         guard totalBytesWritten != totalBytesExpectedToWrite else { return }
         // A transcode has no announced size: use the estimate set on the task
@@ -76,12 +80,23 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
         }
     }
     
+    /// Tells a slow server (long wait) from a slow network (low speed)
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        guard let transfer = metrics.transactionMetrics.last, let requestDate = transfer.requestStartDate,
+              let responseDate = transfer.responseStartDate, let endDate = transfer.responseEndDate
+        else { return }
+        let seconds = endDate.timeIntervalSince(responseDate)
+        let megabytes = Double(task.countOfBytesReceived) / 1_000_000
+        os_log("Transfer: waited %.1f s, %.1f MB in %.1f s (%.1f MB/s), %{public}s", log: log, type: .default,
+               responseDate.timeIntervalSince(requestDate), megabytes, seconds, seconds > 0 ? megabytes / seconds : 0, transfer.networkProtocolName ?? "?")
+    }
+    
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         os_log("URLSession urlSessionDidFinishEvents", log: self.log, type: .info)
         // Hand over the next downloads first: iOS suspends the app once the handler is called
-        let isReached = downloadDelegate.connectToServer()
+        let answer = downloadDelegate.connectToServer()
         perform {
-            self.isServerReached = self.isServerReached || isReached
+            self.handle(answer)
             self.startNextDownloads()
             DispatchQueue.main.async {
                 self.backgroundFetchCompletionHandler?()

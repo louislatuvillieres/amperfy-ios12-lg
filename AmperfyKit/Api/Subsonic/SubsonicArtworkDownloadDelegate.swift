@@ -19,7 +19,7 @@ class SubsonicArtworkDownloadDelegate: DownloadManagerDelegate {
         return 2
     }
 
-    func connectToServer() -> Bool {
+    func connectToServer() -> ServerAnswer {
         return subsonicServerApi.connect()
     }
 

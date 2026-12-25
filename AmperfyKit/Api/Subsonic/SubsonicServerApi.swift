@@ -189,12 +189,24 @@ class SubsonicServerApi {
         return isValidCredentials
     }
     
-    /// Asks the server for its version, once. Waits for the network: not for the main thread. False when the server doesn't answer.
-    func connect() -> Bool {
-        guard serverApiVersion == nil else { return true }
-        guard let ping = createBasicApiUrlComponent(forAction: "ping"), requestData(fromUrlComponent: ping) != nil else { return false }
+    /// Asks every time, so it also tells whether a server that was there is still there. Waits for the network: not for the main thread.
+    func connect() -> ServerAnswer {
         determeClientApiVersionToUse()
-        return true
+        guard serverApiVersion != nil,
+              let ping = createAuthenticatedApiUrlComponent(forAction: "ping"),
+              let data = requestData(fromUrlComponent: ping)
+        else { return .unreachable }
+        return Self.serverAnswer(toPing: data)
+    }
+    
+    static func serverAnswer(toPing data: Data) -> ServerAnswer {
+        let answer = SsXmlParser()
+        let parser = XMLParser(data: data)
+        parser.delegate = answer
+        parser.parse()
+        guard answer.isServerAnswer else { return .unreachable }
+        // Wrong user name or password, token login not possible, invalid API key
+        return [40, 41, 44].contains(answer.error?.statusCode) ? .loginRefused : .reached
     }
     
     /// Small file, but the server sends an MP3 while it transcodes: no size, no seeking

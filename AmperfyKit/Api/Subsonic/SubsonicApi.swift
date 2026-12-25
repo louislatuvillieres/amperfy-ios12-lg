@@ -46,7 +46,7 @@ extension SubsonicApi: BackendApi {
         return subsonicServerApi.isAuthenticationValid(credentials: credentials)
     }
 
-    func connect() -> Bool {
+    func connect() -> ServerAnswer {
         return subsonicServerApi.connect()
     }
     

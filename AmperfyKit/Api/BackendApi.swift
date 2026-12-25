@@ -55,6 +55,13 @@ public protocol LibrarySyncer {
     func setFavorite(artist: Artist, isFavorite: Bool)
 }
 
+public enum ServerAnswer {
+    case reached
+    /// Nobody, or only a proxy in front of the server
+    case unreachable
+    case loginRefused
+}
+
 public protocol BackendApi {
     var clientApiVersion: String { get }
     var serverApiVersion: String { get }
@@ -62,7 +69,8 @@ public protocol BackendApi {
     func authenticate(credentials: LoginCredentials) 
     func isAuthenticated() -> Bool
     func isAuthenticationValid(credentials: LoginCredentials) -> Bool
-    func connect() -> Bool
+    /// Waits for the server: not for the main thread
+    func connect() -> ServerAnswer
     func generateUrl(forDownloadingPlayable playable: AbstractPlayable) -> URL?
     func generateUrl(forStreamingPlayable playable: AbstractPlayable) -> URL?
     func generateUrl(forArtwork artwork: Artwork) -> URL?

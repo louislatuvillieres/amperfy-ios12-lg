@@ -169,7 +169,7 @@ extension BackendProxy: BackendApi {
         return activeApi.isAuthenticationValid(credentials: credentials)
     }
     
-    public func connect() -> Bool {
+    public func connect() -> ServerAnswer {
         return activeApi.connect()
     }
     

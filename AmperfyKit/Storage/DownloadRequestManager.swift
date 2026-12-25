@@ -96,8 +96,8 @@ class DownloadRequestManager {
     }
     
     /// Save a started download before asking for the next one: the fetch limit applies to the stored state
-    func nextDownload() -> Download? {
-        return fetch(Self.waitingPredicate, limit: 1).first
+    func nextDownload(excluding excludedIDs: Set<NSManagedObjectID> = []) -> Download? {
+        return fetch(Self.waitingPredicate, limit: excludedIDs.count + 1).first { !excludedIDs.contains($0.managedObject.objectID) }
     }
     
     /// The identifier a transfer carries as its taskDescription: it survives a relaunch of the app
@@ -111,6 +111,10 @@ class DownloadRequestManager {
               let downloadMO = try? context.existingObject(with: objectID) as? DownloadMO
         else { return nil }
         return Download(managedObject: downloadMO)
+    }
+    
+    func download(withObjectID objectID: NSManagedObjectID) -> Download? {
+        return (try? context.existingObject(with: objectID) as? DownloadMO).map { Download(managedObject: $0) }
     }
     
     /// Back into the queue: started downloads whose transfer is gone (crash, app killed)
@@ -141,9 +145,13 @@ class DownloadRequestManager {
         return canceledDownloads
     }
     
-    func resetFailedDownloads() {
-        fetch(NSPredicate(format: "%K != nil", #keyPath(DownloadMO.errorDate))).forEach { $0.reset() }
+    /// Returns the downloads that are back in the queue
+    @discardableResult
+    func resetFailedDownloads(isCanceledIncluded: Bool = true) -> [NSManagedObjectID] {
+        let failedDownloads = fetch(NSPredicate(format: "%K != nil", #keyPath(DownloadMO.errorDate))).filter { isCanceledIncluded || !$0.isCanceled }
+        failedDownloads.forEach { $0.reset() }
         library.saveContext()
+        return failedDownloads.map { $0.managedObject.objectID }
     }
     
     private func request(_ predicate: NSPredicate?) -> NSFetchRequest<DownloadMO> {

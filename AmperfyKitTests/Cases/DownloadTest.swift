@@ -10,10 +10,10 @@ private class DownloadDelegateStub: DownloadManagerDelegate {
     
     var requestPredicate: NSPredicate { return DownloadMO.onlyPlayablesPredicate }
     var parallelDownloadsCount: Int { return 1 }
-    var isServerReachable = true
-    func connectToServer() -> Bool {
+    var serverAnswer = ServerAnswer.reached
+    func connectToServer() -> ServerAnswer {
         onConnect?()
-        return isServerReachable
+        return serverAnswer
     }
     func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
         onPrepare?()
@@ -161,7 +161,7 @@ class DownloadTest: XCTestCase {
         // The server never answers while the test runs
         let isTestDone = DispatchSemaphore(value: 0)
         defer { isTestDone.signal() }
-        delegate.isServerReachable = false
+        delegate.serverAnswer = .unreachable
         let connecting = expectation(description: "connecting")
         delegate.onConnect = {
             connecting.fulfill()
@@ -180,20 +180,85 @@ class DownloadTest: XCTestCase {
         wait(for: [stopped], timeout: 2)
     }
     
-    func testServerProblemIsRetriedBeforeItFails() {
+    func testMissingSongWaitsWhileTheOthersGoOnAndFailsInTheEnd() {
         let manager = createManager()
         queue.context.performAndWait {
             add(songs[0])
-            for _ in 1...2 {
+            Thread.sleep(forTimeInterval: 0.01)
+            add(songs[1])
+            for attempt in 1...DownloadManager.maxAttempts {
                 guard let download = startNext() else { XCTFail(); return }
-                manager.retryLater(download: download)
+                XCTAssertEqual(download.element?.objectID, songs[0].objectID)
                 XCTAssertNil(download.error)
+                manager.handleFailure(of: download, error: .httpStatus(404))
+                manager.handle(.reached)
+                XCTAssertEqual(manager.nextDueDownload()?.element?.objectID, songs[1].objectID)
+                XCTAssertEqual(download.error, attempt < DownloadManager.maxAttempts ? nil : .httpStatus(404))
             }
+        }
+    }
+    
+    func testServerProblemCostsNoAttempt() {
+        let manager = createManager()
+        queue.context.performAndWait {
+            add(songs[0])
+            for answer in [ServerAnswer.unreachable, .loginRefused] {
+                for _ in 1...DownloadManager.maxAttempts * 2 {
+                    guard let download = startNext() else { XCTFail(); return }
+                    manager.handleFailure(of: download, error: .httpStatus(502))
+                    manager.handle(answer)
+                    XCTAssertNil(download.error)
+                }
+            }
+            XCTAssertEqual(manager.activity.state, .loginRefused)
+            XCTAssertNotNil(manager.nextDueDownload())
+        }
+    }
+    
+    func testMissingCoverFailsAtOnce() {
+        let manager = createManager()
+        manager.isMissingFileNormal = true
+        queue.context.performAndWait {
+            add(songs[0])
             guard let download = startNext() else { XCTFail(); return }
-            manager.retryLater(download: download)
-            XCTAssertEqual(download.error, .fetchFailed)
+            manager.handleFailure(of: download, error: .httpStatus(404))
+            XCTAssertEqual(download.error, .httpStatus(404))
+        }
+    }
+    
+    func testFailedDownloadIsTriedAgainAtTheNextStart() {
+        queue.context.performAndWait {
+            queue.add(objectIDs: songs[0...1].map { $0.objectID }, isUrgent: false)
+            startNext()?.error = .httpStatus(500)
+            startNext()?.error = .canceled
+            try? queue.context.save()
             XCTAssertNil(queue.nextDownload())
         }
+        delegate.prepareError = .noConnectivity
+        let prepared = expectation(description: "prepared")
+        prepared.assertForOverFulfill = false
+        delegate.onPrepare = { prepared.fulfill() }
+        let manager = createManager()
+        manager.start()
+        wait(for: [prepared], timeout: 5)
+        queue.context.performAndWait {
+            XCTAssertNotNil(startNext())
+            XCTAssertNil(startNext(), "A canceled download doesn't come back by itself")
+        }
+    }
+    
+    func testReasonSurvivesTheDatabase() {
+        for error in [DownloadError.httpStatus(404), .httpStatus(502), .webPage, .transferInterrupted, .notEnoughStorage] {
+            XCTAssertEqual(DownloadError.create(rawValue: error.rawValue), error)
+        }
+    }
+    
+    func testServerAnswers() {
+        func answer(_ text: String) -> ServerAnswer { return SubsonicServerApi.serverAnswer(toPing: Data(text.utf8)) }
+        XCTAssertEqual(answer("<subsonic-response status=\"ok\" version=\"1.16.1\"></subsonic-response>"), .reached)
+        XCTAssertEqual(answer("<subsonic-response status=\"failed\" version=\"1.16.1\"><error code=\"40\" message=\"\"/></subsonic-response>"), .loginRefused)
+        XCTAssertEqual(answer("<html><body>502 Bad Gateway</body></html>"), .unreachable)
+        XCTAssertEqual(answer(""), .unreachable)
     }
     
     func testDownloadThatCanNotBeStoredIsNotFinishedSuccessfully() {
@@ -202,7 +267,7 @@ class DownloadTest: XCTestCase {
         queue.context.performAndWait {
             add(songs[0])
             guard let download = startNext() else { XCTFail(); return }
-            manager.finish(download: download, fileURL: URL(fileURLWithPath: "/dev/null"))
+            XCTAssertFalse(manager.finish(download: download, fileURL: URL(fileURLWithPath: "/dev/null")))
             XCTAssertFalse(download.isFinishedSuccessfully)
             XCTAssertNotNil(download.error)
         }
