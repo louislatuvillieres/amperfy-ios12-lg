@@ -232,8 +232,15 @@ class LibraryEntityDetailVC: UIViewController {
         }
         
         var libraryGroup = [Item]()
-        if !playables.isCachedCompletely, !isOffline, container.isDownloadAvailable {
+        let queuedPlayables = playables.filter { !$0.isCached && DetailActionsView.isQueued($0) }
+        if playables.contains(where: { !$0.isCached && !DetailActionsView.isQueued($0) }), !isOffline, container.isDownloadAvailable {
             libraryGroup.append(.action(Action(title: "Download", image: .download, handler: { [unowned self] in self.download() })))
+        }
+        if !queuedPlayables.isEmpty {
+            libraryGroup.append(.action(Action(title: "Cancel Download", image: DetailActionsView.stopImage, isDestructive: true, handler: { [unowned self] in
+                self.appDelegate.playableDownloadManager.cancelDownloads(for: queuedPlayables)
+                self.dismiss(animated: true)
+            })))
         }
         if playables.hasCachedItems {
             libraryGroup.append(.action(Action(title: "Remove Download", image: .trash, isDestructive: true, handler: { [unowned self] in self.deleteCache() })))

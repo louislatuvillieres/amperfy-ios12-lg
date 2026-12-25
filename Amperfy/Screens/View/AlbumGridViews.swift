@@ -489,7 +489,6 @@ class DetailActionsView: UIView {
         playButton.titleEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: -6)
         shuffleButton.setImage(UIImage.shuffle.fitted(in: 20), for: .normal)
         shuffleButton.accessibilityLabel = "Shuffle"
-        downloadButton.accessibilityLabel = "Download"
         [shuffleButton, downloadButton].forEach {
             $0.tintColor = .appAccent
             $0.backgroundColor = UIColor(white: 0, alpha: 0.06)
@@ -547,11 +546,12 @@ class DetailActionsView: UIView {
         downloadButton.isEnabled = !isDownloaded && (containable?.isDownloadAvailable ?? false)
         downloadButton.setImage(isDownloaded ? Self.checkImage : UIImage.download.fitted(in: 22), for: .normal)
         downloadButton.tintColor = isDownloaded ? .secondaryLabelColor : .appAccent
+        downloadButton.accessibilityLabel = "Download"
         downloadButton.accessibilityValue = isDownloaded ? "Downloaded" : nil
     }
     
     /// A download that is waiting or running (not finished, not failed)
-    private static func isQueued(_ playable: AbstractPlayable) -> Bool {
+    static func isQueued(_ playable: AbstractPlayable) -> Bool {
         guard let download = playable.playableManagedObject.download else { return false }
         return download.finishDate == nil && download.errorDate == nil
     }
@@ -562,8 +562,10 @@ class DetailActionsView: UIView {
         trackedTotal = max(playables.count, allPlayables.count)
         cachedAtTrackingStart = allPlayables.filter { $0.isCached }.count
         trackingStart = isJustQueued ? Date() : .distantPast
-        downloadButton.isEnabled = false
-        downloadButton.setImage(nil, for: .normal)
+        downloadButton.isEnabled = true
+        downloadButton.setImage(Self.stopImage, for: .normal)
+        downloadButton.tintColor = .appAccent
+        downloadButton.accessibilityLabel = "Cancel Download"
         downloadButton.accessibilityValue = "Downloading"
         setRingVisible(true)
         updateProgress()
@@ -644,6 +646,13 @@ class DetailActionsView: UIView {
     }
     
     @objc private func downloadPressed() {
+        guard progressTimer == nil else {
+            // Songs that are already on the device stay
+            appDelegate.playableDownloadManager.cancelDownloads(for: trackedPlayables)
+            stopTracking()
+            showIdle(isDownloaded: false)
+            return
+        }
         guard let playables = containable?.playables.filter({ !$0.isCached }), !playables.isEmpty else { return }
         Self.confirmDownload(count: playables.count, on: rootView) {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -663,6 +672,14 @@ class DetailActionsView: UIView {
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         rootView.present(alert, animated: true)
     }
+    
+    /// Stop square drawn in code (no SF Symbols on iOS 12)
+    static let stopImage: UIImage = {
+        UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { _ in
+            UIColor.black.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 5, y: 5, width: 12, height: 12), cornerRadius: 2.5).fill()
+        }.withRenderingMode(.alwaysTemplate)
+    }()
     
     /// Check mark drawn in code (no SF Symbols on iOS 12)
     private static let checkImage: UIImage = {

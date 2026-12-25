@@ -60,6 +60,10 @@ class DownloadTest: XCTestCase {
         return download
     }
     
+    private func storedDownloads(in context: NSManagedObjectContext) -> [Download] {
+        return ((try? context.fetch(DownloadMO.creationDateSortedFetchRequest)) ?? []).map { Download(managedObject: $0) }
+    }
+    
     private func createManager() -> DownloadManager {
         let manager = DownloadManager(name: "Test", persistentStorage: storage, requestManager: queue, downloadDelegate: delegate, notificationHandler: EventNotificationHandler(), eventLogger: EventLogger(persistentContainer: cdHelper.persistentContainer))
         manager.urlSession = URLSession(configuration: .ephemeral, delegate: manager, delegateQueue: nil)
@@ -103,6 +107,25 @@ class DownloadTest: XCTestCase {
             XCTAssertNil(queue.nextDownload())
             add(songs[0])
             XCTAssertNotNil(queue.nextDownload())
+        }
+    }
+    
+    func testCancelingSongsKeepsOtherAndFinishedDownloads() {
+        let manager = createManager()
+        queue.context.performAndWait {
+            add(songs[0])
+            startNext()?.finishDate = Date()
+            queue.add(objectIDs: songs[1...3].map { $0.objectID }, isUrgent: false)
+            XCTAssertEqual(startNext()?.element?.objectID, songs[1].objectID)
+        }
+        manager.cancelDownloads(for: Array(songs[0...2]))
+        queue.context.performAndWait {
+            XCTAssertEqual(queue.activeDownloadCount, 0)
+            let downloads = storedDownloads(in: queue.context)
+            XCTAssertEqual(Set(downloads.compactMap { $0.element?.objectID }), [songs[0].objectID, songs[3].objectID])
+            queue.resetFailedDownloads()
+            XCTAssertEqual(startNext()?.element?.objectID, songs[3].objectID)
+            XCTAssertNil(startNext(), "Canceled songs don't come back")
         }
     }
     

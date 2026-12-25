@@ -121,9 +121,24 @@ class DownloadRequestManager {
         library.saveContext()
     }
     
+    /// Removed, not marked as failed: "Retry failed downloads" must not bring them back
     func cancelDownloads() {
-        fetch(Self.unfinishedPredicate).forEach { $0.isCanceled = true }
+        fetch(Self.unfinishedPredicate).forEach { library.deleteDownload($0) }
         library.saveContext()
+    }
+    
+    /// Returns the canceled downloads, finished ones are kept
+    func cancelDownloads(objectIDs: [NSManagedObjectID]) -> [Download] {
+        let canceledDownloads: [Download] = objectIDs.compactMap { objectID in
+            let element = try? context.existingObject(with: objectID)
+            guard let downloadMO = (element as? AbstractPlayableMO)?.download ?? (element as? ArtworkMO)?.download,
+                  downloadMO.finishDate == nil, downloadMO.errorDate == nil
+            else { return nil }
+            return Download(managedObject: downloadMO)
+        }
+        canceledDownloads.forEach { library.deleteDownload($0) }
+        library.saveContext()
+        return canceledDownloads
     }
     
     func resetFailedDownloads() {

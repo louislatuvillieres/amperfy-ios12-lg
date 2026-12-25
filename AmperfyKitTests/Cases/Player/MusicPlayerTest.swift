@@ -44,6 +44,7 @@ class MOCK_SongDownloader: DownloadManageable {
     func clearFinishedDownloads() {}
     func resetFailedDownloads() {}
     func cancelDownloads() {}
+    func cancelDownloads(for objects: [Downloadable]) {}
     func start() {}
     func suspend() {}
     func stopAndWait() {}

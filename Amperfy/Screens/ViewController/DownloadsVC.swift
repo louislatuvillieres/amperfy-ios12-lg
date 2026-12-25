@@ -66,4 +66,16 @@ class DownloadsVC: SingleFetchedResultsTableViewController<DownloadMO> {
         return cell
     }
     
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard let playable = fetchedResultsController.getWrappedEntity(at: indexPath).element as? AbstractPlayable,
+              !playable.isCached, DetailActionsView.isQueued(playable)
+        else { return UISwipeActionsConfiguration(actions: []) }
+        let cancel = UIContextualAction(style: .normal, title: "Cancel") { [weak self] (_, _, completionHandler) in
+            self?.downloadManager.cancelDownloads(for: [playable])
+            completionHandler(true)
+        }
+        cancel.backgroundColor = .systemRed
+        return UISwipeActionsConfiguration(actions: [cancel])
+    }
+    
 }

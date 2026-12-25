@@ -13,6 +13,8 @@ public protocol DownloadManageable {
     func clearFinishedDownloads()
     func resetFailedDownloads()
     func cancelDownloads()
+    /// Finished downloads stay
+    func cancelDownloads(for objects: [Downloadable])
     func start()
     /// Stops the transfers but keeps the queue: start() goes on with it
     func suspend()

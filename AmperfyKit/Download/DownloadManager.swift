@@ -168,9 +168,20 @@ class DownloadManager: NSObject, DownloadManageable {
         }
     }
     
-    private func cancelTransfers() {
+    func cancelDownloads(for objects: [Downloadable]) {
+        let objectIDs = objects.map { $0.objectID }
+        perform {
+            let canceledDownloads = self.requestManager.cancelDownloads(objectIDs: objectIDs)
+            canceledDownloads.forEach { self.forgetTransfer(of: $0) }
+            let identifiers = Set(canceledDownloads.map { DownloadRequestManager.identifier(of: $0) })
+            self.cancelTransfers { identifiers.contains($0.taskDescription ?? "") }
+            self.startNextDownloads()
+        }
+    }
+    
+    private func cancelTransfers(where isCanceled: @escaping (URLSessionTask) -> Bool = { _ in true }) {
         urlSession.getAllTasks { tasks in
-            tasks.forEach { $0.cancel() }
+            tasks.filter(isCanceled).forEach { $0.cancel() }
         }
     }
     

@@ -21,12 +21,9 @@ public class Download: NSObject {
         return finishDate != nil && errorDate == nil
     }
     
+    /// Only set by older versions: a canceled download is removed now
     public var isCanceled: Bool {
-        get {
-            guard let error = error else { return false }
-            return error == .canceled
-        }
-        set { if newValue { error = .canceled } }
+        return error == .canceled
     }
     
     public func reset() {
