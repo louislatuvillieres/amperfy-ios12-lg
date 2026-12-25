@@ -543,7 +543,7 @@ class DetailActionsView: UIView {
     
     private func showIdle(isDownloaded: Bool) {
         setRingVisible(false)
-        downloadButton.isEnabled = !isDownloaded && (containable?.isDownloadAvailable ?? false)
+        downloadButton.isEnabled = !isDownloaded && containable != nil
         downloadButton.setImage(isDownloaded ? Self.checkImage : UIImage.download.fitted(in: 22), for: .normal)
         downloadButton.tintColor = isDownloaded ? .secondaryLabelColor : .appAccent
         downloadButton.accessibilityLabel = "Download"

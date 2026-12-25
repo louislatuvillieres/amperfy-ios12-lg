@@ -220,20 +220,6 @@ extension BasicFetchedResultsController where ResultType == DirectoryMO {
     }
 }
 
-extension BasicFetchedResultsController where ResultType == PodcastMO {
-    public func getWrappedEntity(at indexPath: IndexPath) -> Podcast {
-        let podcastMO = fetchResultsController.object(at: indexPath) as! ResultType
-        return Podcast(managedObject: podcastMO)
-    }
-}
-
-extension BasicFetchedResultsController where ResultType == PodcastEpisodeMO {
-    public func getWrappedEntity(at indexPath: IndexPath) -> PodcastEpisode {
-        let podcastEpisodeMO = fetchResultsController.object(at: indexPath) as! ResultType
-        return PodcastEpisode(managedObject: podcastEpisodeMO)
-    }
-}
-
 extension BasicFetchedResultsController where ResultType == DownloadMO {
     public func getWrappedEntity(at indexPath: IndexPath) -> Download {
         let downloadMO = fetchResultsController.object(at: indexPath) as! ResultType

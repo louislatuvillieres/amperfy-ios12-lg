@@ -57,14 +57,6 @@ public class PlayQueueHandler  {
         return playerQueues.isUserQueuePlaying
     }
     
-    func insertActiveQueue(playables: [AbstractPlayable]) {
-        playerQueues.insertActiveQueue(playables: playables)
-    }
-
-    func appendActiveQueue(playables: [AbstractPlayable]) {
-        playerQueues.appendActiveQueue(playables: playables)
-    }
-
     func insertContextQueue(playables: [AbstractPlayable]) {
         playerQueues.contextName = ""
         playerQueues.insertContextQueue(playables: playables)
@@ -87,18 +79,6 @@ public class PlayQueueHandler  {
         if playerQueues.contextQueue.songCount == 0 {
             playerQueues.isUserQueuePlaying = true
         }
-    }
-    
-    func insertPodcastQueue(playables: [AbstractPlayable]) {
-        playerQueues.insertPodcastQueue(playables: playables)
-    }
-    
-    func appendPodcastQueue(playables: [AbstractPlayable]) {
-        playerQueues.appendPodcastQueue(playables: playables)
-    }
-
-    func clearActiveQueue() {
-        playerQueues.clearActiveQueue()
     }
     
     func clearContextQueue() {

@@ -210,7 +210,7 @@ class SubsonicServerApi {
     /// The format is always explicit: without it Aurral sends the original file, even one iOS can't play.
     /// "download" is not used: Aurral refuses it for tracks of friend libraries.
     private func generateStreamUrl(playable: AbstractPlayable, transcodeFormat: String) -> URL? {
-        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "stream", id: playable.asPodcastEpisode?.streamId ?? playable.id) else { return nil }
+        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "stream", id: playable.id) else { return nil }
         if playable.isOriginalFilePlayable {
             urlComp.addQueryItem(name: "format", value: "raw")
         } else {
@@ -241,15 +241,6 @@ class SubsonicServerApi {
         return serverApiVersion
     }
     
-    public var isPodcastSupported: Bool {
-        determeClientApiVersionToUse()
-        if let serverApi = serverApiVersion {
-            return serverApi >= SubsonicVersion(major: 1, minor: 9, patch: 0)
-        } else {
-            return false
-        }
-    }
-
     func requestGenres(parserDelegate: SsXmlParser) {
         guard let urlComp = createAuthenticatedApiUrlComponent(forAction: "getGenres") else { return }
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
@@ -303,12 +294,6 @@ class SubsonicServerApi {
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
     }
     
-    func requestPodcastEpisodeDelete(parserDelegate: SsXmlParser, id: String) {
-        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "deletePodcastEpisode") else { return }
-        urlComp.addQueryItem(name: "id", value: id)
-        request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
-    }
-
     func requestSearch(parserDelegate: SsXmlParser, searchText: String, artistCount: Int = 0, albumCount: Int = 0, songCount: Int = 0) {
         guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "search3") else { return }
         urlComp.addQueryItem(name: "query", value: searchText)
@@ -370,18 +355,6 @@ class SubsonicServerApi {
         if !parserDelegate.isValidResponse, parserDelegate.error == nil {
             eventLogger.error(topic: "Playlist Sync", statusCode: .internalError, message: "Playlist \"\(playlist.name)\" could not be updated on the server. Local and server song order may differ until the next sync.", displayPopup: true)
         }
-    }
-    
-    func requestPodcasts(parserDelegate: SsXmlParser) {
-        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "getPodcasts") else { return }
-        urlComp.addQueryItem(name: "includeEpisodes", value: "false")
-        request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
-    }
-    
-    func requestPodcastEpisodes(parserDelegate: SsXmlParser, id: String) {
-        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "getPodcasts", id: id) else { return }
-        urlComp.addQueryItem(name: "includeEpisodes", value: "true")
-        request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
     }
     
     func requestMusicFolders(parserDelegate: SsXmlParser) {

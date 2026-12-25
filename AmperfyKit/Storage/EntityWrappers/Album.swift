@@ -126,7 +126,6 @@ extension Album: PlayableContainable  {
         }
         return infoContent
     }
-    public var playContextType: PlayerMode { return .music }
     public var isRateable: Bool { return true }
     public var isFavoritable: Bool { return true }
     public func remoteToggleFavorite(inContext context: NSManagedObjectContext, syncer: LibrarySyncer) {

@@ -43,7 +43,7 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
         return "\(creatorName) - \(title)"
     }
     public var creatorName: String {
-        return asSong?.creatorName ?? asPodcastEpisode?.creatorName ?? "Unknown"
+        return asSong?.creatorName ?? "Unknown"
     }
     public var title: String {
         get { return playableManagedObject.title ?? "Unknown Title" }
@@ -82,13 +82,6 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
         set {
             guard Int16.isValid(value: newValue), playableManagedObject.playDuration != Int16(newValue) else { return }
             playableManagedObject.playDuration = Int16(newValue)
-        }
-    }
-    public var playProgress: Int {
-        get { return Int(playableManagedObject.playProgress) }
-        set {
-            guard Int16.isValid(value: newValue), playableManagedObject.playProgress != Int16(newValue) else { return }
-            playableManagedObject.playProgress = Int16(newValue)
         }
     }
     public var size: Int {
@@ -166,13 +159,6 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
         guard self.isSong, let playableSong = playableManagedObject as? SongMO else { return nil }
         return Song(managedObject: playableSong)
     }
-    public var isPodcastEpisode: Bool {
-        return playableManagedObject is PodcastEpisodeMO
-    }
-    public var asPodcastEpisode: PodcastEpisode? {
-        guard self.isPodcastEpisode, let playablePodcastEpisode = playableManagedObject as? PodcastEpisodeMO else { return nil }
-        return PodcastEpisode(managedObject: playablePodcastEpisode)
-    }
     public func infoDetails(for api: BackenApiType, type: DetailType) -> [String] {
         var infoContent = [String]()
         if type == .long {
@@ -186,7 +172,7 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
         return infoContent
     }
     override public var defaultImage: UIImage {
-        return isPodcastEpisode ? UIImage.podcastEpisodeArtwork : UIImage.songArtwork
+        return UIImage.songArtwork
     }
     
     override public func playedViaContext() {
@@ -207,7 +193,6 @@ extension AbstractPlayable: PlayableContainable  {
     public var playables: [AbstractPlayable] {
         return [self]
     }
-    public var playContextType: PlayerMode { return isSong ? .music : .podcast }
     public func fetchFromServer(inContext context: NSManagedObjectContext, backendApi: BackendApi, settings: PersistentStorage.Settings, playableDownloadManager: DownloadManageable) {
         guard let song = asSong else { return }
         let syncer = backendApi.createLibrarySyncer()
@@ -225,7 +210,6 @@ extension AbstractPlayable: PlayableContainable  {
         library.saveContext()
         syncer.setFavorite(song: songAsync, isFavorite: songAsync.isFavorite)
     }
-    public var isDownloadAvailable: Bool { return asPodcastEpisode?.isAvailableToUser ?? true }
     public var artworkCollection: ArtworkCollection {
         return ArtworkCollection(defaultImage: defaultImage, singleImageEntity: self)
     }

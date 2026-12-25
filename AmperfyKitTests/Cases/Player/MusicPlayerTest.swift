@@ -62,7 +62,6 @@ class MOCK_LibrarySyncer: LibrarySyncer {
     var songCount: Int = 0
     var genreCount: Int = 0
     var playlistCount: Int = 0
-    var podcastCount: Int = 0
     func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?) -> Bool { return true }
     func sync(genre: Genre, library: LibraryStorage) {}
     func sync(artist: Artist, library: LibraryStorage) {}
@@ -77,8 +76,6 @@ class MOCK_LibrarySyncer: LibrarySyncer {
     func syncUpload(playlistToDeleteSong playlist: Playlist, index: Int, library: LibraryStorage) {}
     func syncUpload(playlistToUpdateOrder playlist: Playlist, songIds: [String], library: LibraryStorage) {}
     func syncUpload(playlistToDelete playlist: Playlist) {}
-    func syncDownPodcastsWithoutEpisodes(library: LibraryStorage) {}
-    func sync(podcast: Podcast, library: LibraryStorage) {}
     func searchArtists(searchText: String, library: LibraryStorage) {}
     func searchAlbums(searchText: String, library: LibraryStorage) {}
     func searchSongs(searchText: String, library: LibraryStorage) {}
@@ -86,7 +83,6 @@ class MOCK_LibrarySyncer: LibrarySyncer {
     func syncIndexes(musicFolder: MusicFolder, library: LibraryStorage) {}
     func sync(directory: Directory, library: LibraryStorage) {}
     func requestRandomSongs(playlist: Playlist, count: Int, library: LibraryStorage) {}
-    func requestPodcastEpisodeDelete(podcastEpisode: PodcastEpisode) {}
     func scrobble(song: Song, date: Date?) -> Bool { return true }
     func setRating(song: Song, rating: Int) {}
     func setRating(album: Album, rating: Int) {}
@@ -109,7 +105,6 @@ class MOCK_DownloadManagerDelegate: DownloadManagerDelegate {
 class MOCK_BackendApi: BackendApi {
     var clientApiVersion: String = ""
     var serverApiVersion: String = ""
-    var isPodcastSupported: Bool = false
     func provideCredentials(credentials: LoginCredentials) {}
     func authenticate(credentials: LoginCredentials) {}
     func isAuthenticated() -> Bool { return false }
@@ -746,153 +741,6 @@ class MusicPlayerTest: XCTestCase {
         XCTAssertEqual(testPlayer.userQueue[1].id, songId5.id)
     }
     
-    func testPlayMulitpleSongs_switchPlayerMode_toMusic() {
-        playerData.removeAllItems()
-        playerData.isUserQueuePlaying = false
-        guard let songId0 = library.getSong(id: cdHelper.seeder.songs[0].id) else { XCTFail(); return }
-        guard let songId4 = library.getSong(id: cdHelper.seeder.songs[4].id) else { XCTFail(); return }
-        guard let songId5 = library.getSong(id: cdHelper.seeder.songs[5].id) else { XCTFail(); return }
-        testPlayer.appendContextQueue(playables: [songId0, songId4, songId5])
-
-        guard let songId1 = library.getSong(id: cdHelper.seeder.songs[1].id) else { XCTFail(); return }
-        guard let songId2 = library.getSong(id: cdHelper.seeder.songs[2].id) else { XCTFail(); return }
-        guard let songId3 = library.getSong(id: cdHelper.seeder.songs[3].id) else { XCTFail(); return }
-        testPlayer.insertPodcastQueue(playables: [songId1, songId2, songId3])
-        testPlayer.setPlayerMode(.podcast)
-        
-        guard let songId7 = library.getSong(id: cdHelper.seeder.songs[7].id) else { XCTFail(); return }
-        guard let songId8 = library.getSong(id: cdHelper.seeder.songs[8].id) else { XCTFail(); return }
-        guard let songId9 = library.getSong(id: cdHelper.seeder.songs[9].id) else { XCTFail(); return }
-        testPlayer.play(context: PlayContext(name: "", index: 1, playables: [songId7, songId8, songId9]))
-        XCTAssertEqual(testPlayer.playerMode, PlayerMode.music)
-        XCTAssertTrue(testPlayer.isPlaying)
-        XCTAssertEqual(testPlayer.prevQueue.count, 1)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 1)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId8.id)
-        XCTAssertEqual(testPlayer.prevQueue[0].id, songId7.id)
-        XCTAssertEqual(testPlayer.nextQueue[0].id, songId9.id)
-        
-        testPlayer.setPlayerMode(.podcast)
-        XCTAssertEqual(testPlayer.prevQueue.count, 0)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 2)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId1.id)
-        XCTAssertEqual(testPlayer.nextQueue[0].id, songId2.id)
-        XCTAssertEqual(testPlayer.nextQueue[1].id, songId3.id)
-    }
-    
-    
-    func testPlayMulitpleSongs_switchPlayerMode_toMusic2() {
-        playerData.removeAllItems()
-        playerData.isUserQueuePlaying = false
-        guard let songId0 = library.getSong(id: cdHelper.seeder.songs[0].id) else { XCTFail(); return }
-        guard let songId4 = library.getSong(id: cdHelper.seeder.songs[4].id) else { XCTFail(); return }
-        guard let songId5 = library.getSong(id: cdHelper.seeder.songs[5].id) else { XCTFail(); return }
-        testPlayer.appendContextQueue(playables: [songId0, songId4, songId5])
-        playerData.currentIndex = 0
-
-        testPlayer.setPlayerMode(.podcast)
-        guard let songId1 = library.getSong(id: cdHelper.seeder.songs[1].id) else { XCTFail(); return }
-        guard let songId2 = library.getSong(id: cdHelper.seeder.songs[2].id) else { XCTFail(); return }
-        guard let songId3 = library.getSong(id: cdHelper.seeder.songs[3].id) else { XCTFail(); return }
-        testPlayer.insertPodcastQueue(playables: [songId1, songId2, songId3])
-        playerData.currentIndex = 1
-
-        guard let songId7 = library.getSong(id: cdHelper.seeder.songs[7].id) else { XCTFail(); return }
-        guard let songId8 = library.getSong(id: cdHelper.seeder.songs[8].id) else { XCTFail(); return }
-        guard let songId9 = library.getSong(id: cdHelper.seeder.songs[9].id) else { XCTFail(); return }
-        testPlayer.play(context: PlayContext(name: "", type: .music, index: 2, playables: [songId7, songId8, songId9]))
-        XCTAssertEqual(testPlayer.playerMode, PlayerMode.music)
-        XCTAssertTrue(testPlayer.isPlaying)
-        XCTAssertEqual(testPlayer.prevQueue.count, 2)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 0)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId9.id)
-        XCTAssertEqual(testPlayer.prevQueue[0].id, songId7.id)
-        XCTAssertEqual(testPlayer.prevQueue[1].id, songId8.id)
-        
-        testPlayer.setPlayerMode(.podcast)
-        XCTAssertEqual(testPlayer.prevQueue.count, 1)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 1)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId2.id)
-        XCTAssertEqual(testPlayer.prevQueue[0].id, songId1.id)
-        XCTAssertEqual(testPlayer.nextQueue[0].id, songId3.id)
-    }
-    
-    func testPlayMulitpleSongs_switchPlayerMode_toPodcast() {
-        playerData.removeAllItems()
-        playerData.isUserQueuePlaying = false
-        guard let songId0 = library.getSong(id: cdHelper.seeder.songs[0].id) else { XCTFail(); return }
-        guard let songId4 = library.getSong(id: cdHelper.seeder.songs[4].id) else { XCTFail(); return }
-        guard let songId5 = library.getSong(id: cdHelper.seeder.songs[5].id) else { XCTFail(); return }
-        testPlayer.appendContextQueue(playables: [songId0, songId4, songId5])
-
-        guard let songId1 = library.getSong(id: cdHelper.seeder.songs[1].id) else { XCTFail(); return }
-        guard let songId2 = library.getSong(id: cdHelper.seeder.songs[2].id) else { XCTFail(); return }
-        guard let songId3 = library.getSong(id: cdHelper.seeder.songs[3].id) else { XCTFail(); return }
-        testPlayer.insertPodcastQueue(playables: [songId1, songId2, songId3])
-
-        guard let songId7 = library.getSong(id: cdHelper.seeder.songs[7].id) else { XCTFail(); return }
-        guard let songId8 = library.getSong(id: cdHelper.seeder.songs[8].id) else { XCTFail(); return }
-        guard let songId9 = library.getSong(id: cdHelper.seeder.songs[9].id) else { XCTFail(); return }
-        testPlayer.play(context: PlayContext(name: "", type: .podcast, index: 1, playables: [songId7, songId8, songId9]))
-        XCTAssertEqual(testPlayer.playerMode, PlayerMode.podcast)
-        XCTAssertTrue(testPlayer.isPlaying)
-        XCTAssertEqual(testPlayer.prevQueue.count, 1)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 1)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId8.id)
-        XCTAssertEqual(testPlayer.prevQueue[0].id, songId7.id)
-        XCTAssertEqual(testPlayer.nextQueue[0].id, songId9.id)
-        
-        testPlayer.setPlayerMode(.music)
-        XCTAssertEqual(testPlayer.prevQueue.count, 0)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 2)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId0.id)
-        XCTAssertEqual(testPlayer.nextQueue[0].id, songId4.id)
-        XCTAssertEqual(testPlayer.nextQueue[1].id, songId5.id)
-    }
-    
-    func testPlayMulitpleSongs_switchPlayerMode_toPodcast2() {
-        playerData.removeAllItems()
-        playerData.isUserQueuePlaying = false
-        guard let songId0 = library.getSong(id: cdHelper.seeder.songs[0].id) else { XCTFail(); return }
-        guard let songId4 = library.getSong(id: cdHelper.seeder.songs[4].id) else { XCTFail(); return }
-        guard let songId5 = library.getSong(id: cdHelper.seeder.songs[5].id) else { XCTFail(); return }
-        testPlayer.appendContextQueue(playables: [songId0, songId4, songId5])
-        playerData.currentIndex = 1
-
-        testPlayer.setPlayerMode(.podcast)
-        guard let songId1 = library.getSong(id: cdHelper.seeder.songs[1].id) else { XCTFail(); return }
-        guard let songId2 = library.getSong(id: cdHelper.seeder.songs[2].id) else { XCTFail(); return }
-        guard let songId3 = library.getSong(id: cdHelper.seeder.songs[3].id) else { XCTFail(); return }
-        testPlayer.insertPodcastQueue(playables: [songId1, songId2, songId3])
-        playerData.currentIndex = 0
-
-        guard let songId7 = library.getSong(id: cdHelper.seeder.songs[7].id) else { XCTFail(); return }
-        guard let songId8 = library.getSong(id: cdHelper.seeder.songs[8].id) else { XCTFail(); return }
-        guard let songId9 = library.getSong(id: cdHelper.seeder.songs[9].id) else { XCTFail(); return }
-        testPlayer.play(context: PlayContext(name: "", type: .podcast, index: 2, playables: [songId7, songId8, songId9]))
-        XCTAssertEqual(testPlayer.playerMode, PlayerMode.podcast)
-        XCTAssertTrue(testPlayer.isPlaying)
-        XCTAssertEqual(testPlayer.prevQueue.count, 2)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 0)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId9.id)
-        XCTAssertEqual(testPlayer.prevQueue[0].id, songId7.id)
-        XCTAssertEqual(testPlayer.prevQueue[1].id, songId8.id)
-        
-        testPlayer.setPlayerMode(.music)
-        XCTAssertEqual(testPlayer.prevQueue.count, 1)
-        XCTAssertEqual(testPlayer.userQueue.count, 0)
-        XCTAssertEqual(testPlayer.nextQueue.count, 1)
-        XCTAssertEqual(testPlayer.currentlyPlaying?.id, songId4.id)
-        XCTAssertEqual(testPlayer.prevQueue[0].id, songId0.id)
-        XCTAssertEqual(testPlayer.nextQueue[0].id, songId5.id)
-    }
     
     func testPlay_ContextNameChanges() {
         playerData.removeAllItems()
@@ -901,31 +749,11 @@ class MusicPlayerTest: XCTestCase {
         
         testPlayer.play(context: PlayContext(name: "Blub", playables: [songId0, songId1]))
         XCTAssertEqual(testPlayer.contextName, "Blub")
-        testPlayer.setPlayerMode(.podcast)
-        XCTAssertEqual(testPlayer.contextName, "Podcasts")
         testPlayer.appendContextQueue(playables: [songId0])
-        XCTAssertEqual(testPlayer.contextName, "Podcasts")
-        testPlayer.setPlayerMode(.music)
         XCTAssertEqual(testPlayer.contextName, "Mixed Context")
         
         testPlayer.play(context: PlayContext(name: "YYYY", playables: [songId0, songId1]))
         XCTAssertEqual(testPlayer.contextName, "YYYY")
-        testPlayer.play(context: PlayContext(name: "GoGo Podcasts", type: .podcast, playables: [songId0, songId1]))
-        XCTAssertEqual(testPlayer.contextName, "Podcasts")
-        testPlayer.setPlayerMode(.music)
-        XCTAssertEqual(testPlayer.contextName, "YYYY")
-        
-        testPlayer.play(context: PlayContext(name: "BBBB", playables: [songId0, songId1]))
-        XCTAssertEqual(testPlayer.contextName, "BBBB")
-        testPlayer.appendPodcastQueue(playables: [songId0])
-        XCTAssertEqual(testPlayer.contextName, "BBBB")
-        testPlayer.setPlayerMode(.podcast)
-        XCTAssertEqual(testPlayer.contextName, "Podcasts")
-        testPlayer.insertPodcastQueue(playables: [songId0])
-        testPlayer.setPlayerMode(.music)
-        XCTAssertEqual(testPlayer.contextName, "BBBB")
-
-        testPlayer.setPlayerMode(.music)
         testPlayer.insertContextQueue(playables: [songId0])
         XCTAssertEqual(testPlayer.contextName, "Mixed Context")
     }

@@ -60,40 +60,10 @@ class RemoteCommandCenterHandler {
             self.backendAudioPlayer.seek(toSecond: command.positionTime)
             return .success})
         
-        remoteCommandCenter.skipBackwardCommand.isEnabled = true
-        remoteCommandCenter.skipBackwardCommand.preferredIntervals = [NSNumber(value: self.musicPlayer.skipBackwardInterval)]
-        remoteCommandCenter.skipBackwardCommand.addTarget(handler: { (event) in
-            self.musicPlayer.skipBackward()
-            return .success})
-        
-        remoteCommandCenter.skipForwardCommand.isEnabled = true
-        remoteCommandCenter.skipForwardCommand.preferredIntervals = [NSNumber(value:  self.musicPlayer.skipForwardInterval)]
-        remoteCommandCenter.skipForwardCommand.addTarget(handler: { (event) in
-            self.musicPlayer.skipForward()
-            return .success})
+        remoteCommandCenter.skipBackwardCommand.isEnabled = false
+        remoteCommandCenter.skipForwardCommand.isEnabled = false
     }
 
-    private func changeRemoteCommandCenterControlsBasedOnCurrentPlayableType() {
-        guard let currentItem = musicPlayer.currentlyPlaying else { return }
-        if currentItem.isSong {
-            remoteCommandCenter.previousTrackCommand.isEnabled = true
-            remoteCommandCenter.nextTrackCommand.isEnabled = true
-            remoteCommandCenter.skipBackwardCommand.isEnabled = false
-            remoteCommandCenter.skipForwardCommand.isEnabled = false
-            remoteCommandCenter.changeShuffleModeCommand.isEnabled = true
-            remoteCommandCenter.changeRepeatModeCommand.isEnabled = true
-        } else if currentItem.isPodcastEpisode {
-            remoteCommandCenter.previousTrackCommand.isEnabled = false
-            remoteCommandCenter.nextTrackCommand.isEnabled = false
-            remoteCommandCenter.skipBackwardCommand.isEnabled = true
-            remoteCommandCenter.skipForwardCommand.isEnabled = true
-            remoteCommandCenter.changeShuffleModeCommand.isEnabled = false
-            remoteCommandCenter.changeRepeatModeCommand.isEnabled = false
-        }
-        updateShuffle()
-        updateRepeat()
-    }
-    
     private func updateShuffle() {
         remoteCommandCenter.changeShuffleModeCommand.currentShuffleType = musicPlayer.isShuffle ? .items : .off
     }
@@ -106,7 +76,8 @@ class RemoteCommandCenterHandler {
 
 extension RemoteCommandCenterHandler: MusicPlayable {
     func didStartPlaying() {
-        changeRemoteCommandCenterControlsBasedOnCurrentPlayableType()
+        updateShuffle()
+        updateRepeat()
     }
     
     func didPause() { }

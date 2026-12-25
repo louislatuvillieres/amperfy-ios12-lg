@@ -19,10 +19,6 @@ extension UIImage {
     public static var artistArtwork: UIImage = { return UIImage.createArtwork(with: UIImage.artist, iconSizeType: .big) }()
     public static var album: UIImage = { return UIImage.create("album") }()
     public static var albumArtwork: UIImage = { return UIImage.createArtwork(with: UIImage.album, iconSizeType: .big) }()
-    public static var podcast: UIImage = { return UIImage.create("podcast") }()
-    public static var podcastArtwork: UIImage = { return UIImage.createArtwork(with: UIImage.podcast, iconSizeType: .big) }()
-    public static var podcastEpisode: UIImage = { return UIImage.create("podcast") }()
-    public static var podcastEpisodeArtwork: UIImage = { return UIImage.createArtwork(with: UIImage.podcastEpisode, iconSizeType: .small) }()
     public static var playlist: UIImage = { return UIImage.create("playlist_svg") }()
     public static var playlistArtwork: UIImage = { return UIImage.createArtwork(with: UIImage.playlist, iconSizeType: .small, switchColors: true) }()
     public static var playlistBlack: UIImage = { return UIImage.create("playlist") }()
@@ -32,8 +28,6 @@ extension UIImage {
     public static var userQueueAppend: UIImage = { return UIImage.create("user_queue_append") }()
     public static var contextQueueInsert: UIImage = { return UIImage.create("context_queue_insert") }()
     public static var contextQueueAppend: UIImage = { return UIImage.create("context_queue_append") }()
-    public static var podcastQueueInsert: UIImage = { return UIImage.create("podcast_queue_insert") }()
-    public static var podcastQueueAppend: UIImage = { return UIImage.create("podcast_queue_append") }()
     public static var download: UIImage = { return UIImage.create("download") }()
     public static var trash: UIImage = { return UIImage.create("trash") }()
     public static var plus: UIImage = { return UIImage.create("plus") }()  // SF-Symbols 3.2 Regular:  plus
@@ -43,8 +37,6 @@ extension UIImage {
     public static var cache: UIImage = { return UIImage.create("cache") }() // Font Awesome 6.1.1 Solid: cloud-arrow-down
     public static var forward: UIImage = { return UIImage.create("forward") }()  // SF-Symbols 3.2 Regular:  forward.filled
     public static var backward: UIImage = { return UIImage.create("backward") }()  // SF-Symbols 3.2 Regular:  backward.filled
-    public static var skipForward30: UIImage = { return UIImage.create("skip_forward_30") }()  // SF-Symbols 3.2 Regular:  goforward.30
-    public static var skipBackward15: UIImage = { return UIImage.create("skip_backward_15") }()  // SF-Symbols 3.2 Regular:  gobackward.30
     public static var shuffle: UIImage = { return UIImage.create("shuffle") }()
     public static var shuffleOff: UIImage = { return UIImage.create("shuffle_off") }() // custom mix of shuffle
     public static var sort: UIImage = { return UIImage.create("sort") }()  // SF-Symbols 3.2 Regular:  arrow.up.arrow.down

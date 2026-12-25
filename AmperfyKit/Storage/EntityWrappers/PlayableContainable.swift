@@ -13,10 +13,8 @@ public protocol PlayableContainable {
     func infoDetails(for api: BackenApiType, type: DetailType) -> [String]
     func info(for api: BackenApiType, type: DetailType) -> String
     var playables: [AbstractPlayable] { get }
-    var playContextType: PlayerMode { get }
     var duration: Int { get }
     var isRateable: Bool { get }
-    var isDownloadAvailable: Bool { get }
     var artworkCollection: ArtworkCollection { get }
     func fetchFromServer(inContext: NSManagedObjectContext, backendApi: BackendApi, settings: PersistentStorage.Settings, playableDownloadManager: DownloadManageable)
     var isFavoritable: Bool { get }
@@ -50,6 +48,4 @@ extension PlayableContainable {
     public var isFavoritable: Bool { return false }
     public var isFavorite: Bool { return false }
     public func remoteToggleFavorite(inContext context: NSManagedObjectContext, syncer: LibrarySyncer) { }
-    
-    public var isDownloadAvailable: Bool { return true }
 }

@@ -153,10 +153,6 @@ extension BackendProxy: BackendApi {
         return activeApi.serverApiVersion
     }
     
-    public var isPodcastSupported: Bool {
-        return activeApi.isPodcastSupported
-    }
-    
     public func provideCredentials(credentials: LoginCredentials) {
         activeApi.provideCredentials(credentials: credentials)
     }

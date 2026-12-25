@@ -213,7 +213,6 @@ class LibraryEntityDetailVC: UIViewController {
         let container = entityContainer!
         let song = (container as? AbstractPlayable)?.asSong
         let album = container as? Album
-        let isMusic = container.playContextType == .music
         let playables = container.playables
         
         var playGroup = [Item]()
@@ -225,7 +224,7 @@ class LibraryEntityDetailVC: UIViewController {
             if playContextCb != nil, playerIndexCb == nil, song.isCached || !isOffline {
                 queueGroup = [playNext, playLater]
             }
-        } else if isMusic, playables.hasCachedItems || !isOffline {
+        } else if playables.hasCachedItems || !isOffline {
             playGroup.append(.action(Action(title: "Play", image: .play, handler: { [unowned self] in self.play() })))
             playGroup.append(.action(Action(title: "Shuffle", image: .shuffle, handler: { [unowned self] in self.playShuffled() })))
             queueGroup = [playNext, playLater]
@@ -233,7 +232,7 @@ class LibraryEntityDetailVC: UIViewController {
         
         var libraryGroup = [Item]()
         let queuedPlayables = playables.filter { !$0.isCached && DetailActionsView.isQueued($0) }
-        if playables.contains(where: { !$0.isCached && !DetailActionsView.isQueued($0) }), !isOffline, container.isDownloadAvailable {
+        if playables.contains(where: { !$0.isCached && !DetailActionsView.isQueued($0) }), !isOffline {
             libraryGroup.append(.action(Action(title: "Download", image: .download, handler: { [unowned self] in self.download() })))
         }
         if !queuedPlayables.isEmpty {
@@ -245,7 +244,7 @@ class LibraryEntityDetailVC: UIViewController {
         if playables.hasCachedItems {
             libraryGroup.append(.action(Action(title: "Remove Download", image: .trash, isDestructive: true, handler: { [unowned self] in self.deleteCache() })))
         }
-        if !isOffline, isMusic {
+        if !isOffline {
             libraryGroup.append(.action(Action(title: "Add to a Playlist…", image: .playlist, handler: { [unowned self] in self.addToPlaylist() })))
         }
         if let playlist = container as? Playlist, !isOffline, !playlist.isSmartPlaylist {

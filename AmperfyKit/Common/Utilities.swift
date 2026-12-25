@@ -62,13 +62,6 @@ extension String {
         let letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         return String((0..<length).map{ _ in letters.randomElement()! })
     }
-    
-    private var html2AttributedString: NSAttributedString? {
-        Data(utf8).html2AttributedString
-    }
-    public var html2String: String {
-        html2AttributedString?.string.html2AttributedString?.string ?? ""
-    }
 }
 
 extension Array {
@@ -147,25 +140,12 @@ extension NSObject {
     }
 }
 
-extension Data {
-    public var html2AttributedString: NSAttributedString? {
-        return try? NSAttributedString(data: self, options: [.documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue], documentAttributes: nil)
-    }
-    public var html2String: String { html2AttributedString?.string.html2String ?? "" }
-}
-
 extension Date {
     public var asIso8601String: String {
         let dateFormatter = ISO8601DateFormatter()
         return dateFormatter.string(from: self)
     }
     
-    public var asShortDayMonthString: String {
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "d. MMMM"
-        dateFormatter.timeZone = NSTimeZone(name: "UTC")! as TimeZone
-        return dateFormatter.string(from: self)
-    }
 }
 
 extension URLComponents {

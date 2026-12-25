@@ -117,10 +117,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         playableDownloadManager.start()
         backgroundLibrarySyncer.start()
         scrobbleSyncer.start()
-        // Podcasts are removed from this fork: never resume in podcast mode
-        if player.playerMode == .podcast {
-            player.setPlayerMode(.music)
-        }
         let initialViewController = TabBarVC.instantiateFromAppStoryboard()
         self.window?.rootViewController = initialViewController
         self.window?.makeKeyAndVisible()        

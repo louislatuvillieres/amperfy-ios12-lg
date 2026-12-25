@@ -78,7 +78,6 @@ extension Genre: PlayableContainable  {
     public var playables: [AbstractPlayable] {
         return songs
     }
-    public var playContextType: PlayerMode { return .music }
     public func fetchFromServer(inContext context: NSManagedObjectContext, backendApi: BackendApi, settings: PersistentStorage.Settings, playableDownloadManager: DownloadManageable) {
         let syncer = backendApi.createLibrarySyncer()
         let library = LibraryStorage(context: context)

@@ -22,7 +22,7 @@ struct LibraryDuplicateInfo {
 
 public class LibraryStorage: PlayableFileCachable {
     
-    static let entitiesToDelete = [Genre.typeName, Artist.typeName, Album.typeName, Song.typeName, PlayableFile.typeName, Artwork.typeName, EmbeddedArtwork.typeName, SyncWave.typeName, Playlist.typeName, PlaylistItem.typeName, PlayerData.entityName, LogEntry.typeName, MusicFolder.typeName, Directory.typeName, Podcast.typeName, PodcastEpisode.typeName, Download.typeName, ScrobbleEntry.typeName]
+    static let entitiesToDelete = [Genre.typeName, Artist.typeName, Album.typeName, Song.typeName, PlayableFile.typeName, Artwork.typeName, EmbeddedArtwork.typeName, SyncWave.typeName, Playlist.typeName, PlaylistItem.typeName, PlayerData.entityName, LogEntry.typeName, MusicFolder.typeName, Directory.typeName, "Podcast", "PodcastEpisode", Download.typeName, ScrobbleEntry.typeName]
 
     private let log = OSLog(subsystem: "Amperfy", category: "LibraryStorage")
     private var context: NSManagedObjectContext
@@ -73,39 +73,6 @@ public class LibraryStorage: PlayableFileCachable {
                     context.delete(download)
                 }
                 delete(song.managedObject)
-            }
-        }
-    }
-    
-    func resolvePodcastEpisodesDuplicates(duplicates: [LibraryDuplicateInfo]) {
-        duplicates.forEach {
-            var podcastEpisodesDuplicates = getPodcastEpisodes(id: $0.id)
-            let leadPodcastEpisodes = podcastEpisodesDuplicates.removeFirst()
-            os_log("Duplicated Podcast Episode (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadPodcastEpisodes.displayString)
-            for podcastEpisode in podcastEpisodesDuplicates {
-                podcastEpisode.managedObject.passOwnership(to: leadPodcastEpisodes.managedObject)
-                if let file = podcastEpisode.managedObject.file {
-                    context.delete(file)
-                }
-                if let embeddedArtwork = podcastEpisode.managedObject.embeddedArtwork {
-                    context.delete(embeddedArtwork)
-                }
-                if let download = podcastEpisode.managedObject.download {
-                    context.delete(download)
-                }
-                delete(podcastEpisode.managedObject)
-            }
-        }
-    }
-    
-    func resolvePodcastsDuplicates(duplicates: [LibraryDuplicateInfo]) {
-        duplicates.forEach {
-            var podcastDuplicates = getPodcasts(id: $0.id)
-            let leadPodcast = podcastDuplicates.removeFirst()
-            os_log("Duplicated Podcast (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadPodcast.name)
-            for podcast in podcastDuplicates {
-                podcast.managedObject.passOwnership(to: leadPodcast.managedObject)
-                delete(podcast.managedObject)
             }
         }
     }
@@ -227,22 +194,6 @@ public class LibraryStorage: PlayableFileCachable {
         return (try? context.count(for: request)) ?? 0
     }
     
-    public var podcastCount: Int {
-        return (try? context.count(for: PodcastMO.fetchRequest())) ?? 0
-    }
-    
-    public var podcastEpisodeCount: Int {
-        return (try? context.count(for: PodcastEpisodeMO.fetchRequest())) ?? 0
-    }
-    
-    public var cachedPodcastEpisodeCount: Int {
-        let request: NSFetchRequest<PodcastEpisodeMO> = PodcastEpisodeMO.fetchRequest()
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(format: "%K != nil", #keyPath(PodcastEpisodeMO.file))
-        ])
-        return (try? context.count(for: request)) ?? 0
-    }
-    
     public var cachedPlayableSizeInByte: Int64 {
         return PlayableFileStore.sizeInByte
     }
@@ -276,16 +227,6 @@ public class LibraryStorage: PlayableFileCachable {
     
     func deleteAlbum(album: Album) {
         delete(album.managedObject)
-    }
-    
-    func createPodcast() -> Podcast {
-        let podcastMO = PodcastMO(context: context)
-        return Podcast(managedObject: podcastMO)
-    }
-    
-    func createPodcastEpisode() -> PodcastEpisode {
-        let podcastEpisodeMO = PodcastEpisodeMO(context: context)
-        return PodcastEpisode(managedObject: podcastEpisodeMO)
     }
     
     func createSong() -> Song {
@@ -446,20 +387,6 @@ public class LibraryStorage: PlayableFileCachable {
         return NSPredicate(format: "%K == %@", #keyPath(PlaylistItemMO.playlist), playlist.managedObject.objectID)
     }
     
-    func getFetchPredicateForUserAvailableEpisodes() -> NSPredicate {
-        return NSCompoundPredicate(orPredicateWithSubpredicates: [
-            getFetchPredicate(onlyCachedPodcastEpisodes: true),
-            NSPredicate(format: "%K != %i", #keyPath(PodcastEpisodeMO.status), PodcastEpisodeRemoteStatus.deleted.rawValue)
-        ])
-    }
-    
-    func getFetchPredicateForUserAvailableEpisodes(forPodcast podcast: Podcast) -> NSPredicate {
-        return NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(format: "%K == %@", #keyPath(PodcastEpisodeMO.podcast), podcast.managedObject.objectID),
-            getFetchPredicateForUserAvailableEpisodes()
-        ])
-    }
-    
     func getFetchPredicate(forMusicFolder musicFolder: MusicFolder) -> NSPredicate {
         return NSPredicate(format: "musicFolder == %@", musicFolder.managedObject.objectID)
     }
@@ -499,22 +426,6 @@ public class LibraryStorage: PlayableFileCachable {
     func getFetchPredicate(onlyCachedSongs: Bool) -> NSPredicate {
         if onlyCachedSongs {
             return NSPredicate(format: "%K != nil", #keyPath(SongMO.file))
-        } else {
-            return NSPredicate.alwaysTrue
-        }
-    }
-    
-    func getFetchPredicate(onlyCachedPodcasts: Bool) -> NSPredicate {
-        if onlyCachedPodcasts {
-            return NSPredicate(format: "SUBQUERY(episodes, $episode, $episode.file != nil) .@count > 0")
-        } else {
-            return NSPredicate.alwaysTrue
-        }
-    }
-    
-    func getFetchPredicate(onlyCachedPodcastEpisodes: Bool) -> NSPredicate {
-        if onlyCachedPodcastEpisodes {
-            return NSPredicate(format: "%K != nil", #keyPath(PodcastEpisodeMO.file))
         } else {
             return NSPredicate.alwaysTrue
         }
@@ -651,31 +562,6 @@ public class LibraryStorage: PlayableFileCachable {
         return albums ?? [Album]()
     }
     
-    public func getPodcasts() -> [Podcast] {
-        let fetchRequest = PodcastMO.identifierSortedFetchRequest
-        let foundPodcasts = try? context.fetch(fetchRequest)
-        let podcasts = foundPodcasts?.compactMap{ Podcast(managedObject: $0) }
-        return podcasts ?? [Podcast]()
-    }
-
-    public func getRemoteAvailablePodcasts() -> [Podcast] {
-        let fetchRequest = PodcastMO.identifierSortedFetchRequest
-        fetchRequest.predicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
-            AbstractLibraryEntityMO.excludeRemoteDeleteFetchPredicate,
-            getFetchPredicate(onlyCachedPodcasts: true),
-        ])
-        let foundPodcasts = try? context.fetch(fetchRequest)
-        let podcasts = foundPodcasts?.compactMap{ Podcast(managedObject: $0) }
-        return podcasts ?? [Podcast]()
-    }
-
-    public func getPodcastEpisodes() -> [PodcastEpisode] {
-        let fetchRequest = PodcastEpisodeMO.identifierSortedFetchRequest
-        let foundPodcastEpisodes = try? context.fetch(fetchRequest)
-        let podcastEpisodes = foundPodcastEpisodes?.compactMap{ PodcastEpisode(managedObject: $0) }
-        return podcastEpisodes ?? [PodcastEpisode]()
-    }
-    
     public func getSongs() -> [Song] {
         let fetchRequest = SongMO.identifierSortedFetchRequest
         let foundSongs = try? context.fetch(fetchRequest)
@@ -768,15 +654,10 @@ public class LibraryStorage: PlayableFileCachable {
             playerMO.shuffledContextPlaylist = PlaylistMO(context: context)
             saveContext()
         }
-        if playerMO.podcastPlaylist == nil {
-            playerMO.podcastPlaylist = PlaylistMO(context: context)
-            saveContext()
-        }
         
         let userQueuePlaylist = Playlist(library: self, managedObject: playerMO.userQueuePlaylist!)
         let contextPlaylist = Playlist(library: self, managedObject: playerMO.contextPlaylist!)
         let shuffledContextPlaylist = Playlist(library: self, managedObject: playerMO.shuffledContextPlaylist!)
-        let podcastPlaylist = Playlist(library: self, managedObject: playerMO.podcastPlaylist!)
         
         if shuffledContextPlaylist.items.count != contextPlaylist.items.count {
             shuffledContextPlaylist.removeAllItems()
@@ -784,7 +665,7 @@ public class LibraryStorage: PlayableFileCachable {
             shuffledContextPlaylist.shuffle()
         }
         
-        playerData = PlayerData(library: self, managedObject: playerMO, userQueue: userQueuePlaylist, contextQueue: contextPlaylist, shuffledContextQueue: shuffledContextPlaylist, podcastQueue: podcastPlaylist)
+        playerData = PlayerData(library: self, managedObject: playerMO, userQueue: userQueuePlaylist, contextQueue: contextPlaylist, shuffledContextQueue: shuffledContextPlaylist)
         
         return playerData
     }
@@ -864,36 +745,6 @@ public class LibraryStorage: PlayableFileCachable {
         return albums?.lazy.compactMap{ Album(managedObject: $0) }.first
     }
 
-    func getPodcast(id: String) -> Podcast? {
-        let fetchRequest: NSFetchRequest<PodcastMO> = PodcastMO.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(PodcastMO.id), NSString(string: id))
-        fetchRequest.fetchLimit = 1
-        let podcasts = try? context.fetch(fetchRequest)
-        return podcasts?.lazy.compactMap{ Podcast(managedObject: $0) }.first
-    }
-   
-    private func getPodcasts(id: String) -> [Podcast] {
-        let fetchRequest: NSFetchRequest<PodcastMO> = PodcastMO.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(PodcastMO.id), NSString(string: id))
-        let podcasts = try? context.fetch(fetchRequest)
-        return podcasts?.compactMap{ Podcast(managedObject: $0) } ?? [Podcast]()
-    }
-    
-    public func getPodcastEpisode(id: String) -> PodcastEpisode? {
-        let fetchRequest: NSFetchRequest<PodcastEpisodeMO> = PodcastEpisodeMO.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(PodcastEpisodeMO.id), NSString(string: id))
-        fetchRequest.fetchLimit = 1
-        let podcastEpisodes = try? context.fetch(fetchRequest)
-        return podcastEpisodes?.lazy.compactMap{ PodcastEpisode(managedObject: $0) }.first
-    }
-    
-    private func getPodcastEpisodes(id: String) -> [PodcastEpisode] {
-        let fetchRequest: NSFetchRequest<PodcastEpisodeMO> = PodcastEpisodeMO.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(PodcastEpisodeMO.id), NSString(string: id))
-        let podcastEpisodes = try? context.fetch(fetchRequest)
-        return podcastEpisodes?.compactMap{ PodcastEpisode(managedObject: $0) } ?? [PodcastEpisode]()
-    }
-    
     public func getSong(id: String) -> Song? {
         let fetchRequest: NSFetchRequest<SongMO> = SongMO.fetchRequest()
         fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(SongMO.id), NSString(string: id))

@@ -6,8 +6,6 @@ import os.log
 class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
     
     public static let replayInsteadPlayPreviousTimeInSec = 5.0
-    static let progressTimeStartThreshold: Double = 15.0
-    static let progressTimeEndThreshold: Double = 15.0
     
     var currentlyPlaying: AbstractPlayable? {
         return queueHandler.currentlyPlaying
@@ -83,11 +81,9 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
         guard let activePlayable = context.getActivePlayable() else { return }
         let topUserQueueItem = queueHandler.userQueue.first
         let wasUserQueuePlaying = queueHandler.isUserQueuePlaying
-        queueHandler.clearActiveQueue()
-        queueHandler.appendActiveQueue(playables: context.playables)
-        if context.type == .music {
-            queueHandler.contextName = context.name
-        }
+        queueHandler.clearContextQueue()
+        queueHandler.appendContextQueue(playables: context.playables)
+        queueHandler.contextName = context.name
         
         if queueHandler.isUserQueuePlaying {
             play(playerIndex: PlayerIndex(queueType: .next, index: context.index))
@@ -156,11 +152,6 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
         notifyPlayerStopped()
     }
     
-    func stopButRemainIndex() {
-        backendAudioPlayer.stop()
-        notifyPlayerStopped()
-    }
-    
     func togglePlayPause() {
         if(backendAudioPlayer.isPlaying) {
             pause()
@@ -169,12 +160,6 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
         }
     }
     
-    private func seekToLastStoppedPlayTime() {
-        if let playable = currentlyPlaying, playable.isPodcastEpisode, playable.playProgress > 0 {
-            backendAudioPlayer.seek(toSecond: Double(playable.playProgress))
-        }
-    }
-
     //BackendAudioPlayerNotifiable
     func didElapsedTimeChange() {
         notifyElapsedTimeChanged()
@@ -185,14 +170,8 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
     
     private func savePlayInformation(of playable: AbstractPlayable) {
         let playDuration = backendAudioPlayer.duration
-        let playProgress = backendAudioPlayer.elapsedTime
-        if playDuration != 0.0, playProgress != 0.0, playable == currentlyPlaying {
+        if playDuration != 0.0, backendAudioPlayer.elapsedTime != 0.0, playable == currentlyPlaying {
             playable.playDuration = Int(playDuration)
-            if playProgress > Self.progressTimeStartThreshold, playProgress < (playDuration - Self.progressTimeEndThreshold) {
-                playable.playProgress = Int(playProgress)
-            } else {
-                playable.playProgress = 0
-            }
         }
     }
     
@@ -204,7 +183,6 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
         for notifier in notifierList {
             notifier.didStartPlaying()
         }
-        seekToLastStoppedPlayTime()
     }
     
     func notifyItemPaused() {

@@ -11,9 +11,7 @@ public enum SwipeActionType: Int, CaseIterable {
     case addToPlaylist = 6
     case play = 7
     case playShuffled = 8
-    case insertPodcastQueue = 9
-    case appendPodcastQueue = 10
-    case favorite = 11
+    case favorite = 11 // 9 and 10 were podcast actions
 
     public var displayName: String {
         switch self {
@@ -35,10 +33,6 @@ public enum SwipeActionType: Int, CaseIterable {
             return "Play"
         case .playShuffled:
             return "Play shuffled"
-        case .insertPodcastQueue:
-            return "Insert Podcast Queue"
-        case .appendPodcastQueue:
-            return "Append Podcast Queue"
         case .favorite:
             return "Favorite"
         }
@@ -64,10 +58,6 @@ public enum SwipeActionType: Int, CaseIterable {
             return "Play"
         case .playShuffled:
             return "Play shuffled"
-        case .insertPodcastQueue:
-            return "Insert in Podcast Queue"
-        case .appendPodcastQueue:
-            return "Append to Podcast Queue"
         case .favorite:
             return "Mark as Favorite"
         }
@@ -93,10 +83,6 @@ public enum SwipeActionType: Int, CaseIterable {
             return UIImage.play
         case .playShuffled:
             return UIImage.shuffle
-        case .insertPodcastQueue:
-            return UIImage.podcastQueueInsert
-        case .appendPodcastQueue:
-            return UIImage.podcastQueueAppend
         case .favorite:
             return UIImage.heartFill
         }
@@ -116,13 +102,8 @@ public struct SwipeActionSettings {
         return combined[2]
     }
     
-    // Podcasts are removed from this fork: their queue actions are never offered
-    private static let removedActions: Set<SwipeActionType> = [.insertPodcastQueue, .appendPodcastQueue]
-    
     public init(leading: [SwipeActionType], trailing: [SwipeActionType]) {
-        let leading = leading.filter { !Self.removedActions.contains($0) }
-        let trailing = trailing.filter { !Self.removedActions.contains($0) }
-        let notUsedSet = Set(SwipeActionType.allCases).subtracting(Set(leading)).subtracting(Set(trailing)).subtracting(Self.removedActions)
+        let notUsedSet = Set(SwipeActionType.allCases).subtracting(Set(leading)).subtracting(Set(trailing))
         combined = [ leading, trailing, Array(notUsedSet) ]
     }
     

@@ -64,11 +64,9 @@ public class PersistentStorage {
         case ArtistsSortSetting = "artistsSortSetting"
         case AlbumsSortSetting = "albumsSortSetting"
         case SongsSortSetting = "songsSortSetting"
-        case PodcastsShowSetting = "podcastsShowSetting"
         case PlayerDisplayStyle = "playerDisplayStyle"
         case IsOfflineMode = "isOfflineMode"
         case IsAutoDownloadLatestSongsActive = "isAutoDownloadLatestSongsActive"
-        case IsAutoDownloadLatestPodcastEpisodesActive = "isAutoDownloadLatestPodcastEpisodesActive"
         case LibrarySyncVersion = "librarySyncVersion"
         
         case LibrarySyncInfoReadByUser = "librarySyncInfoReadByUser"
@@ -141,14 +139,6 @@ public class PersistentStorage {
             }
         }
         
-        public var podcastsShowSetting: PodcastsShowType {
-            get {
-                let podcastSortRaw = UserDefaults.standard.object(forKey: UserDefaultsKey.PodcastsShowSetting.rawValue) as? Int ?? PodcastsShowType.defaultValue.rawValue
-                return PodcastsShowType(rawValue: podcastSortRaw) ?? PodcastsShowType.defaultValue
-            }
-            set { UserDefaults.standard.set(newValue.rawValue, forKey: UserDefaultsKey.PodcastsShowSetting.rawValue) }
-        }
-        
         public var playerDisplayStyle: PlayerDisplayStyle {
             get {
                 let playerDisplayStyleRaw = UserDefaults.standard.object(forKey: UserDefaultsKey.PlayerDisplayStyle.rawValue) as? Int ?? PlayerDisplayStyle.defaultValue.rawValue
@@ -165,11 +155,6 @@ public class PersistentStorage {
         public var isAutoDownloadLatestSongsActive: Bool {
             get { return UserDefaults.standard.object(forKey: UserDefaultsKey.IsAutoDownloadLatestSongsActive.rawValue) as? Bool ?? false }
             set { UserDefaults.standard.set(newValue, forKey: UserDefaultsKey.IsAutoDownloadLatestSongsActive.rawValue) }
-        }
-        
-        public var isAutoDownloadLatestPodcastEpisodesActive: Bool {
-            get { return UserDefaults.standard.object(forKey: UserDefaultsKey.IsAutoDownloadLatestPodcastEpisodesActive.rawValue) as? Bool ?? false }
-            set { UserDefaults.standard.set(newValue, forKey: UserDefaultsKey.IsAutoDownloadLatestPodcastEpisodesActive.rawValue) }
         }
         
         public var isOnlineMode: Bool {

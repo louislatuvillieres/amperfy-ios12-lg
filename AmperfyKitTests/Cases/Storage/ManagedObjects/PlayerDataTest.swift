@@ -8,7 +8,6 @@ class PlayerDataTest: XCTestCase {
     var testPlayer: PlayerData!
     var testNormalPlaylist: Playlist!
     var testShuffledPlaylist: Playlist!
-    var testPodcastPlaylist: Playlist!
     let fillCount = 5
 
     override func setUp() {
@@ -19,7 +18,6 @@ class PlayerDataTest: XCTestCase {
         testShuffledPlaylist = testPlayer.activeQueue
         testPlayer.isShuffle = false
         testNormalPlaylist = testPlayer.activeQueue
-        testPodcastPlaylist = testPlayer.podcastQueue
     }
 
     override func tearDown() {
@@ -28,7 +26,7 @@ class PlayerDataTest: XCTestCase {
     func fillPlayerWithSomeSongs() {
         for i in 0...fillCount-1 {
             guard let song = library.getSong(id: cdHelper.seeder.songs[i].id) else { XCTFail(); return }
-            testPlayer.appendActiveQueue(playables: [song])
+            testPlayer.appendContextQueue(playables: [song])
         }
     }
     
@@ -131,11 +129,11 @@ class PlayerDataTest: XCTestCase {
         fillPlayerWithSomeSongs()
         guard let song1 = library.getSong(id: cdHelper.seeder.songs[6].id) else { XCTFail(); return }
         guard let song2 = library.getSong(id: cdHelper.seeder.songs[7].id) else { XCTFail(); return }
-        testPlayer.appendActiveQueue(playables: [song1])
+        testPlayer.appendContextQueue(playables: [song1])
         XCTAssertEqual(testPlayer.activeQueue.playables.count, fillCount + 1)
         testPlayer.isShuffle = true
         XCTAssertEqual(testPlayer.activeQueue.playables.count, fillCount + 1)
-        testPlayer.appendActiveQueue(playables: [song2])
+        testPlayer.appendContextQueue(playables: [song2])
         XCTAssertEqual(testPlayer.activeQueue.playables.count, fillCount + 2)
         testPlayer.isShuffle = false
         XCTAssertEqual(testPlayer.activeQueue.playables.count, fillCount + 2)
@@ -153,8 +151,8 @@ class PlayerDataTest: XCTestCase {
         
         guard let song1 = library.getSong(id: cdHelper.seeder.songs[6].id) else { XCTFail(); return }
         guard let song2 = library.getSong(id: cdHelper.seeder.songs[7].id) else { XCTFail(); return }
-        testPlayer.appendActiveQueue(playables: [song1])
-        testPlayer.appendActiveQueue(playables: [song2])
+        testPlayer.appendContextQueue(playables: [song1])
+        testPlayer.appendContextQueue(playables: [song2])
         testPlayer.removeAllItems()
         XCTAssertEqual(testPlayer.activeQueue.playables.count, 0)
     }

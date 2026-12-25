@@ -7,7 +7,6 @@ public enum ParsedObjectType {
     case song
     case playlist
     case genre
-    case podcast
 }
 
 public protocol ParsedObjectNotifiable {
@@ -24,7 +23,6 @@ public protocol LibrarySyncer {
     var songCount: Int { get }
     var genreCount: Int { get }
     var playlistCount: Int { get }
-    var podcastCount: Int { get }
     /// False when the server didn't answer every request: the library is incomplete
     func sync(currentContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer, statusNotifyier: SyncCallbacks?) -> Bool
     func sync(genre: Genre, library: LibraryStorage)
@@ -40,8 +38,6 @@ public protocol LibrarySyncer {
     func syncUpload(playlistToDeleteSong playlist: Playlist, index: Int, library: LibraryStorage)
     func syncUpload(playlistToUpdateOrder playlist: Playlist, songIds: [String], library: LibraryStorage)
     func syncUpload(playlistToDelete playlist: Playlist)
-    func syncDownPodcastsWithoutEpisodes(library: LibraryStorage)
-    func sync(podcast: Podcast, library: LibraryStorage)
     func searchArtists(searchText: String, library: LibraryStorage)
     func searchAlbums(searchText: String, library: LibraryStorage)
     func searchSongs(searchText: String, library: LibraryStorage)
@@ -49,7 +45,6 @@ public protocol LibrarySyncer {
     func syncIndexes(musicFolder: MusicFolder, library: LibraryStorage)
     func sync(directory: Directory, library: LibraryStorage)
     func requestRandomSongs(playlist: Playlist, count: Int, library: LibraryStorage)
-    func requestPodcastEpisodeDelete(podcastEpisode: PodcastEpisode)
     /// True when the server handled the scrobble (accepted or rejected it); false when it must be retried later
     func scrobble(song: Song, date: Date?) -> Bool
     func setRating(song: Song, rating: Int)
@@ -63,7 +58,6 @@ public protocol LibrarySyncer {
 public protocol BackendApi {
     var clientApiVersion: String { get }
     var serverApiVersion: String { get }
-    var isPodcastSupported: Bool { get }
     func provideCredentials(credentials: LoginCredentials)
     func authenticate(credentials: LoginCredentials) 
     func isAuthenticated() -> Bool

@@ -25,17 +25,4 @@ public class AutoDownloadLibrarySyncer {
         }
     }
     
-    public func syncLatestPodcastEpisodes(podcast: Podcast, context: NSManagedObjectContext) -> [PodcastEpisode]{
-        let library = LibraryStorage(context: context)
-        let syncer = self.backendApi.createLibrarySyncer()
-        let oldRecentEpisodes = Set(podcast.episodes)
-        syncer.sync(podcast: podcast, library: library)
-        let updatedEpisodes = Set(podcast.episodes)
-        let newAddedRecentEpisodes = updatedEpisodes.subtracting(oldRecentEpisodes)
-        if settings.isAutoDownloadLatestSongsActive {
-            playableDownloadManager.download(objects: Array(newAddedRecentEpisodes))
-        }
-        return Array(newAddedRecentEpisodes)
-    }
-    
 }

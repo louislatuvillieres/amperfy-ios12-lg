@@ -39,7 +39,6 @@ class PlayerView: UIView {
     @IBOutlet weak var elapsedTimeLabel: UILabel!
     @IBOutlet weak var remainingTimeLabel: UILabel!
     
-    @IBOutlet weak var playerModeButton: UIButton!
     @IBOutlet weak var displayPlaylistButton: UIButton!
     
     @IBOutlet weak var ratingPlaceholderView: UIView!
@@ -91,7 +90,6 @@ class PlayerView: UIView {
             $0?.tintColor = .labelColor
         }
         setupVolumeSlider()
-        playerModeButton.isHidden = true // podcasts are removed from this fork
         fetchSongInfoAndUpdateViews()
         refreshPlayer()
     }
@@ -177,21 +175,11 @@ class PlayerView: UIView {
     }
     
     @IBAction func previousButtonPushed(_ sender: Any) {
-        switch player.playerMode {
-        case .music:
-            player.playPreviousOrReplay()
-        case .podcast:
-            player.skipBackward()
-        }
+        player.playPreviousOrReplay()
     }
     
     @IBAction func nextButtonPushed(_ sender: Any) {
-        switch player.playerMode {
-        case .music:
-            player.playNext()
-        case .podcast:
-            player.skipForward()
-        }
+        player.playNext()
     }
     
     @IBAction func repeatButtonPushed(_ sender: Any) {
@@ -243,16 +231,6 @@ class PlayerView: UIView {
         appDelegate.persistentStorage.settings.playerDisplayStyle = displayStyle
         refreshDisplayPlaylistButton()
         renderAnimation()
-    }
-    
-    @IBAction func playerModeChangePressed(_ sender: Any) {
-        switch player.playerMode {
-        case .music:
-            appDelegate.player.setPlayerMode(.podcast)
-        case .podcast:
-            appDelegate.player.setPlayerMode(.music)
-        }
-        refreshPlayerModeChangeButton()
     }
     
     @IBAction func titleCompactPressed(_ sender: Any) {
@@ -488,21 +466,17 @@ class PlayerView: UIView {
         playButton.setImage(player.isPlaying ? Self.largePause : Self.largePlay, for: .normal)
         refreshArtworkScale(animated: true)
         let playItem = UIBarButtonItem(image: buttonImg, style: .plain, target: self, action: #selector(PlayerView.playButtonPushed))
-        let nextImage = player.playerMode == .podcast ? Self.popupSkipForward30 : Self.popupForward
-        let nextItem = UIBarButtonItem(image: nextImage, style: .plain, target: self, action: #selector(PlayerView.nextButtonPushed))
+        let nextItem = UIBarButtonItem(image: Self.popupForward, style: .plain, target: self, action: #selector(PlayerView.nextButtonPushed))
         rootView?.popupItem.trailingBarButtonItems = [ playItem, nextItem ]
     }
     
     // The forward assets are far larger than play/pause (121 pt wide): bar items show images at their own size
     private static let popupForward = UIImage.forward.fitted(in: 24)
-    private static let popupSkipForward30 = UIImage.skipForward30.fitted(in: 24)
     // Full player: solid glyphs, play/pause a bit taller than previous/next like Apple Music
     private static let largePlay = UIImage.play.fitted(in: largeIconSide)
     private static let largePause = UIImage.pause.fitted(in: largeIconSide)
     private static let largeForward = UIImage.forward.fitted(in: largeIconSide + 6)
     private static let largeBackward = UIImage.backward.fitted(in: largeIconSide + 6)
-    private static let largeSkipForward30 = UIImage.skipForward30.fitted(in: largeIconSide - 4)
-    private static let largeSkipBackward15 = UIImage.skipBackward15.fitted(in: largeIconSide - 4)
     
     func fetchSongInfoAndUpdateViews() {
         guard self.appDelegate.persistentStorage.settings.isOnlineMode else { return }
@@ -532,16 +506,9 @@ class PlayerView: UIView {
             rootView?.popupItem.subtitle = playableInfo.creatorName
             lastDisplayedPlayable = playableInfo
         } else {
-            switch player.playerMode {
-            case .music:
-                titleCompactLabel.text = "No music playing"
-                titleLargeLabel.text = "No music playing"
-                rootView?.popupItem.title = "No music playing"
-            case .podcast:
-                titleCompactLabel.text = "No podcast playing"
-                titleLargeLabel.text = "No podcast playing"
-                rootView?.popupItem.title = "No podcast playing"
-            }
+            titleCompactLabel.text = "No music playing"
+            titleLargeLabel.text = "No music playing"
+            rootView?.popupItem.title = "No music playing"
             artistNameCompactLabel.text = ""
             artistNameLargeLabel.text = ""
             rootView?.popupItem.subtitle = ""
@@ -558,14 +525,8 @@ class PlayerView: UIView {
             rootView?.changeBackground(forPlayable: playableInfo)
             rootView?.popupItem.image = playableInfo.image(setting: appDelegate.persistentStorage.settings.artworkDisplayPreference)
         } else {
-            switch player.playerMode {
-            case .music:
-                artworkImage.display(image: UIImage.songArtwork)
-                rootView?.popupItem.image = UIImage.songArtwork
-            case .podcast:
-                artworkImage.display(image: UIImage.podcastArtwork)
-                rootView?.popupItem.image = UIImage.podcastArtwork
-            }
+            artworkImage.display(image: UIImage.songArtwork)
+            rootView?.popupItem.image = UIImage.songArtwork
         }
     }
 
@@ -600,20 +561,13 @@ class PlayerView: UIView {
         refreshRepeatButton()
         refreshShuffleButton()
         refreshDisplayPlaylistButton()
-        refreshPlayerModeChangeButton()
     }
     
     func refreshPrevNextButtons() {
         previousButton.imageView?.contentMode = .center
         nextButton.imageView?.contentMode = .center
-        switch player.playerMode {
-        case .music:
-            previousButton.setImage(Self.largeBackward, for: .normal)
-            nextButton.setImage(Self.largeForward, for: .normal)
-        case .podcast:
-            previousButton.setImage(Self.largeSkipBackward15, for: .normal)
-            nextButton.setImage(Self.largeSkipForward30, for: .normal)
-        }
+        previousButton.setImage(Self.largeBackward, for: .normal)
+        nextButton.setImage(Self.largeForward, for: .normal)
     }
     
     func refreshRepeatButton() {
@@ -654,16 +608,6 @@ class PlayerView: UIView {
     }
     
     private static let queueIcon = UIImage.playlist.fitted(in: 24)
-    
-    func refreshPlayerModeChangeButton() {
-        playerModeButton.imageView?.contentMode = .scaleAspectFit
-        switch player.playerMode {
-        case .music:
-            playerModeButton.setImage(UIImage.musicalNotes, for: .normal)
-        case .podcast:
-            playerModeButton.setImage(UIImage.podcast, for: .normal)
-        }
-    }
     
 }
 

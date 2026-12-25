@@ -140,22 +140,6 @@
                         <constraint firstAttribute="height" constant="35" id="pnm-AN-M7t"/>
                     </constraints>
                 </view>
-                <button opaque="NO" clipsSubviews="YES" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" adjustsImageSizeForAccessibilityContentSizeCategory="YES" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="7xb-YR-9X6" userLabel="Player Mode Change" customClass="LNPopupButton">
-                    <rect key="frame" x="58" y="-5" width="40" height="40"/>
-                    <constraints>
-                        <constraint firstAttribute="width" secondItem="7xb-YR-9X6" secondAttribute="height" multiplier="1:1" id="Iye-f4-Rd2"/>
-                        <constraint firstAttribute="width" constant="40" id="O0l-F2-ebZ"/>
-                    </constraints>
-                    <fontDescription key="fontDescription" type="system" pointSize="12"/>
-                    <color key="tintColor" systemColor="labelColor"/>
-                    <inset key="contentEdgeInsets" minX="10" minY="10" maxX="10" maxY="10"/>
-                    <state key="normal" image="musical_notes">
-                        <color key="titleColor" systemColor="labelColor"/>
-                    </state>
-                    <connections>
-                        <action selector="playerModeChangePressed:" destination="iN0-l3-epB" eventType="touchUpInside" id="WMf-zb-HxJ"/>
-                    </connections>
-                </button>
                 <slider opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" value="0.5" minValue="0.0" maxValue="1" continuous="NO" translatesAutoresizingMaskIntoConstraints="NO" id="42q-l9-IXM" userLabel="Progress" customClass="PlaytimeSlider" customModule="Amperfy" customModuleProvider="target">
                     <rect key="frame" x="14" y="104" width="347" height="31"/>
                     <color key="tintColor" systemColor="labelColor"/>
@@ -308,7 +292,6 @@
                 <constraint firstItem="4O4-sy-Ien" firstAttribute="trailing" secondItem="pOR-k2-6Vf" secondAttribute="trailing" id="8Ig-ny-bha"/>
                 <constraint firstAttribute="trailingMargin" secondItem="SoI-ny-Hw0" secondAttribute="trailing" priority="999" id="9wH-XK-zJU"/>
                 <constraint firstItem="ZVN-JG-VAA" firstAttribute="centerY" secondItem="0xq-hb-FZa" secondAttribute="centerY" id="AXX-7H-ArF"/>
-                <constraint firstItem="7xb-YR-9X6" firstAttribute="width" secondItem="7xb-YR-9X6" secondAttribute="height" multiplier="1:1" id="DpG-Q6-B6H"/>
                 <constraint firstItem="VVf-kL-Ei5" firstAttribute="leading" secondItem="vUN-kp-3ea" secondAttribute="leading" id="IHy-h6-9bV"/>
                 <constraint firstItem="Fzn-VY-lpT" firstAttribute="leading" secondItem="GST-UH-ejT" secondAttribute="leading" id="KAn-Lo-bQl"/>
                 <constraint firstItem="SoI-ny-Hw0" firstAttribute="centerX" secondItem="iN0-l3-epB" secondAttribute="centerX" id="LbA-lo-e0d"/>
@@ -324,7 +307,6 @@
                 <constraint firstItem="uqN-6M-JGc" firstAttribute="leading" secondItem="6NT-8n-tg9" secondAttribute="leading" id="Suu-4x-GTB"/>
                 <constraint firstItem="4O4-sy-Ien" firstAttribute="bottom" secondItem="pOR-k2-6Vf" secondAttribute="bottom" id="UNn-87-JZ9"/>
                 <constraint firstItem="8F1-fg-8m2" firstAttribute="bottom" secondItem="2Oi-ys-XoJ" secondAttribute="bottom" id="V1E-8l-ETr"/>
-                <constraint firstItem="ZVN-JG-VAA" firstAttribute="trailing" secondItem="7xb-YR-9X6" secondAttribute="leading" constant="-8" id="VAS-FN-Qvk"/>
                 <constraint firstItem="SoI-ny-Hw0" firstAttribute="leading" secondItem="iN0-l3-epB" secondAttribute="leadingMargin" priority="999" id="Xld-BO-cCE"/>
                 <constraint firstItem="uqN-6M-JGc" firstAttribute="bottom" secondItem="6NT-8n-tg9" secondAttribute="bottom" id="ZJp-b2-w7Y"/>
                 <constraint firstItem="4O4-sy-Ien" firstAttribute="top" secondItem="pOR-k2-6Vf" secondAttribute="top" id="a3u-K2-swP"/>
@@ -334,7 +316,6 @@
                 <constraint firstItem="Fzn-VY-lpT" firstAttribute="trailing" secondItem="GST-UH-ejT" secondAttribute="trailing" id="bYb-V0-xVg"/>
                 <constraint firstItem="8F1-fg-8m2" firstAttribute="leading" secondItem="pOR-k2-6Vf" secondAttribute="leading" id="c3V-lE-hW9"/>
                 <constraint firstItem="VVf-kL-Ei5" firstAttribute="top" secondItem="SoI-ny-Hw0" secondAttribute="bottom" constant="20" id="fD8-gR-3On"/>
-                <constraint firstItem="0xq-hb-FZa" firstAttribute="centerY" secondItem="7xb-YR-9X6" secondAttribute="centerY" id="g94-fw-lgu"/>
                 <constraint firstItem="GST-UH-ejT" firstAttribute="leading" secondItem="6NT-8n-tg9" secondAttribute="leading" id="g9V-Mx-b5w"/>
                 <constraint firstItem="8F1-fg-8m2" firstAttribute="top" secondItem="pOR-k2-6Vf" secondAttribute="bottom" constant="3" id="ghg-6R-wWp"/>
                 <constraint firstItem="42q-l9-IXM" firstAttribute="top" secondItem="sop-QK-f5X" secondAttribute="bottom" constant="10" id="guh-i3-Npn"/>
@@ -371,7 +352,6 @@
                 <outlet property="infoLargeToProgressDistanceConstraint" destination="Qu9-nI-cVh" id="iph-Qw-oog"/>
                 <outlet property="nextButton" destination="E3q-DK-jgm" id="MGI-Lm-8TL"/>
                 <outlet property="playButton" destination="Byk-rx-3Lv" id="03r-73-6Na"/>
-                <outlet property="playerModeButton" destination="7xb-YR-9X6" id="yNk-04-nkT"/>
                 <outlet property="previousButton" destination="PZj-JS-NGq" id="uue-oe-5FL"/>
                 <outlet property="ratingPlaceholderView" destination="VVf-kL-Ei5" id="cix-bZ-01K"/>
                 <outlet property="ratingToBottomControlDistanceConstraint" destination="fD8-gR-3On" id="nb2-tu-SRk"/>
@@ -408,7 +388,6 @@
         <image name="backward" width="121" height="69"/>
         <image name="ellipsis" width="18.417999267578125" height="3.9160199165344238"/>
         <image name="forward" width="121" height="69"/>
-        <image name="musical_notes" width="30" height="30"/>
         <image name="player_style_compact" width="16.425800323486328" height="20.947299957275391"/>
         <image name="shuffle" width="30" height="30"/>
         <systemColor name="labelColor">

@@ -12,7 +12,6 @@ class SubsonicLibrarySyncer: LibrarySyncer {
     public private(set) var songCount: Int = 1
     public private(set) var genreCount: Int = 1
     public private(set) var playlistCount: Int = 1
-    public private(set) var podcastCount: Int = 1
     
     var isSyncAllowed: Bool {
         return Reachability.isConnectedToNetwork()
@@ -260,12 +259,6 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         library.saveContext()
     }
     
-    func requestPodcastEpisodeDelete(podcastEpisode: PodcastEpisode) {
-        guard isSyncAllowed else { return }
-        let songParser = SsXmlParser()
-        subsonicServerApi.requestPodcastEpisodeDelete(parserDelegate: songParser, id: podcastEpisode.id)
-    }
-    
     func syncDownPlaylistsWithoutSongs(library: LibraryStorage) {
         guard isSyncAllowed else { return }
         let playlistParser = SsPlaylistParserDelegate(library: library)
@@ -361,34 +354,6 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         os_log("Upload Delete playlist \"%s\"", log: log, type: .info, playlist.name)
         let updateResponseParser = SsPingParserDelegate()
         subsonicServerApi.requestPlaylistDelete(parserDelegate: updateResponseParser, playlist: playlist)
-    }
-    
-    func syncDownPodcastsWithoutEpisodes(library: LibraryStorage) {
-        guard isSyncAllowed, subsonicServerApi.isPodcastSupported, let syncWave = library.getLatestSyncWave() else { return }
-        let oldPodcasts = Set(library.getRemoteAvailablePodcasts())
-        
-        let podcastParser = SsPodcastParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
-        subsonicServerApi.requestPodcasts(parserDelegate: podcastParser)
-        library.saveContext()
-        guard podcastParser.isValidResponse else { return }
-
-        let deletedPodcasts = oldPodcasts.subtracting(podcastParser.parsedPodcasts)
-        deletedPodcasts.forEach { $0.remoteStatus = .deleted }
-        library.saveContext()
-    }
-    
-    func sync(podcast: Podcast, library: LibraryStorage) {
-        guard isSyncAllowed, subsonicServerApi.isPodcastSupported, let syncWave = library.getLatestSyncWave() else { return }
-        let oldEpisodes = Set(podcast.episodes)
-        
-        let podcastEpisodeParser = SsPodcastEpisodeParserDelegate(podcast: podcast, library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
-        subsonicServerApi.requestPodcastEpisodes(parserDelegate: podcastEpisodeParser, id: podcast.id)
-        library.saveContext()
-        guard podcastEpisodeParser.isValidResponse else { return }
-
-        let deletedEpisodes = oldEpisodes.subtracting(podcastEpisodeParser.parsedEpisodes)
-        deletedEpisodes.forEach { $0.podcastStatus = .deleted }
-        library.saveContext()
     }
     
     func scrobble(song: Song, date: Date?) -> Bool {

@@ -57,25 +57,7 @@ public typealias ContainableAtIndexPathCallback = (IndexPath) -> PlayableContain
 public typealias SwipeActionCallback = (IndexPath, _ completionHandler: @escaping (_ actionContext: SwipeActionContext?) -> Void ) -> Void
 
 struct SwipeDisplaySettings {
-    var playContextTypeOfElements: PlayerMode = .music
-    
     func isAllowedToDisplay(actionType: SwipeActionType, containable: PlayableContainable, isOfflineMode: Bool) -> Bool {
-        switch playContextTypeOfElements {
-        case .music:
-            if actionType == .insertPodcastQueue ||
-               actionType == .appendPodcastQueue {
-                return false
-            }
-        case .podcast:
-            if actionType == .playShuffled ||
-               actionType == .addToPlaylist ||
-               actionType == .insertContextQueue ||
-               actionType == .appendContextQueue ||
-               actionType == .insertUserQueue ||
-               actionType == .appendUserQueue {
-                return false
-            }
-        }
         if isOfflineMode, actionType == .addToPlaylist || actionType == .download || actionType == .favorite {
             return false
         }
@@ -121,10 +103,6 @@ extension BasicTableViewController {
                         playContext.isKeepIndexDuringShuffle = true
                     }
                     self.appDelegate.player.playShuffled(context: playContext)
-                case .insertPodcastQueue:
-                    self.appDelegate.player.insertPodcastQueue(playables: actionContext.playables.filterCached(dependigOn: self.appDelegate.persistentStorage.settings.isOfflineMode))
-                case .appendPodcastQueue:
-                    self.appDelegate.player.appendPodcastQueue(playables: actionContext.playables.filterCached(dependigOn: self.appDelegate.persistentStorage.settings.isOfflineMode))
                 case .favorite:
                     self.appDelegate.persistentStorage.persistentContainer.performBackgroundTask { context in
                         let syncer = self.appDelegate.backendApi.createLibrarySyncer()

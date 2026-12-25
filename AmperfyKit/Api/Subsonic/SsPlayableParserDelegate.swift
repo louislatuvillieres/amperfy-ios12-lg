@@ -10,7 +10,7 @@ class SsPlayableParserDelegate: SsXmlLibWithArtworkParser {
     override func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String]) {
         super.parser(parser, didStartElement: elementName, namespaceURI: namespaceURI, qualifiedName: qName, attributes: attributeDict)
         
-        if elementName == "song" || elementName == "entry" || elementName == "child" || elementName == "episode" {
+        if elementName == "song" || elementName == "entry" || elementName == "child" {
             guard let isDir = attributeDict["isDir"], let isDirBool = Bool(isDir), isDirBool == false else { return }
             
             if let attributeTitle = attributeDict["title"] {
@@ -46,7 +46,7 @@ class SsPlayableParserDelegate: SsXmlLibWithArtworkParser {
     }
     
     override func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
-        if elementName == "song" || elementName == "entry" || elementName == "child" || elementName == "episode", playableBuffer != nil {
+        if elementName == "song" || elementName == "entry" || elementName == "child", playableBuffer != nil {
             playableBuffer = nil
         }
         
