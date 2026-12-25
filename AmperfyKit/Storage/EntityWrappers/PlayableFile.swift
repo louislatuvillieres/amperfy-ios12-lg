@@ -58,10 +58,12 @@ enum PlayableFileStore {
         return candidates(forId: id).first { FileManager.default.fileExists(atPath: $0.path) }
     }
     
-    /// Moves the file: no copy, whatever its size
+    /// Not moveItem: the sandbox can forbid to remove a file of a background transfer, iOS cleans those up itself.
+    /// On APFS the copy is a clone, whatever its size.
     static func store(fileAt sourceURL: URL, forId id: String) throws -> URL {
         let targetURL = try prepareTarget(forId: id, format: sourceURL.audioFileFormat)
-        try FileManager.default.moveItem(at: sourceURL, to: targetURL)
+        try FileManager.default.copyItem(at: sourceURL, to: targetURL)
+        try? FileManager.default.removeItem(at: sourceURL)
         return targetURL
     }
     

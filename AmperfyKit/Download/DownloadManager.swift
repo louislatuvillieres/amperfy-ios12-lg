@@ -411,7 +411,7 @@ class DownloadManager: NSObject, DownloadManageable {
         do {
             try downloadDelegate.completedDownload(download: download, fileURL: fileURL, context: context)
         } catch {
-            os_log("Storing %s FAILED: %s", log: log, type: .error, download.title, error.localizedDescription)
+            os_log("Storing %s FAILED: %{public}s", log: log, type: .error, download.title, error.localizedDescription)
             fail(download: download, error: .fetchFailed)
             return false
         }
