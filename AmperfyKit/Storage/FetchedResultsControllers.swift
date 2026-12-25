@@ -570,5 +570,15 @@ public class DownloadsFetchedResultsController: BasicFetchedResultsController<Do
         fetchRequest.predicate = DownloadMO.onlyPlayablesPredicate
         super.init(managedObjectContext: context, fetchRequest: fetchRequest, isGroupedInAlphabeticSections: isGroupedInAlphabeticSections)
     }
+    
+    /// Counted by the database: cheap enough to ask every second, even for thousands of downloads
+    public func counts() -> (all: Int, done: Int, failed: Int) {
+        func count(_ format: String) -> Int {
+            let request: NSFetchRequest<DownloadMO> = DownloadMO.fetchRequest()
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [DownloadMO.onlyPlayablesPredicate, NSPredicate(format: format)])
+            return (try? managedObjectContext.count(for: request)) ?? 0
+        }
+        return (count("TRUEPREDICATE"), count("finishDate != nil AND errorDate == nil"), count("errorDate != nil"))
+    }
 
 }

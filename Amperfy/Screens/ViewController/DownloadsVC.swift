@@ -71,15 +71,13 @@ class DownloadsVC: SingleFetchedResultsTableViewController<DownloadMO> {
     }
     
     private func refreshStatus() {
-        let downloads = fetchedResultsController.fetchedObjects ?? []
-        let failedCount = downloads.filter { $0.errorDate != nil }.count
-        let doneCount = downloads.filter { $0.finishDate != nil && $0.errorDate == nil }.count
-        var parts = ["\(doneCount) of \(downloads.count)"]
-        if failedCount > 0 { parts.append("\(failedCount) failed") }
-        if doneCount + failedCount < downloads.count { parts.append(activityText()) }
+        let counts = fetchedResultsController.counts()
+        var parts = ["\(counts.done) of \(counts.all)"]
+        if counts.failed > 0 { parts.append("\(counts.failed) failed") }
+        if counts.done + counts.failed < counts.all { parts.append(activityText()) }
         statusLabel.text = parts.joined(separator: " · ")
         // Without rows the "Nothing here yet" message is shown instead
-        let header = downloads.isEmpty ? nil : statusLabel
+        let header = counts.all == 0 ? nil : statusLabel
         if tableView.tableHeaderView !== header {
             tableView.tableHeaderView = header
             tableView.reloadData()
