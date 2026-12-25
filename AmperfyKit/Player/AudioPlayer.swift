@@ -13,6 +13,10 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
         return queueHandler.currentlyPlaying
     }
 
+    var isPlaying: Bool {
+        return backendAudioPlayer.isPlaying
+    }
+
     private var playerStatus: PlayerStatusPersistent
     private var queueHandler: PlayQueueHandler
     private let backendAudioPlayer: BackendAudioPlayer
@@ -135,11 +139,14 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
             play(playerIndex: PlayerIndex(queueType: .next, index: 0))
         } else if playerStatus.repeatMode == .all, !queueHandler.prevQueue.isEmpty {
             play(playerIndex: PlayerIndex(queueType: .prev, index: 0))
+        } else if playerStatus.repeatMode == .all, currentlyPlaying != nil {
+            replayCurrentItem()
         } else {
             stop()
         }
     }
     
+    //BackendAudioPlayerNotifiable
     func pause() {
         backendAudioPlayer.pause()
         notifyItemPaused()

@@ -50,8 +50,8 @@ class RemoteCommandCenterHandler {
             guard let command = event as? MPChangeShuffleModeCommandEvent else { return .noSuchContent}
             if (command.shuffleType == .off && self.musicPlayer.isShuffle) ||
                (command.shuffleType != .off && !self.musicPlayer.isShuffle) {
+                self.musicPlayer.toggleShuffle()
             }
-            self.musicPlayer.toggleShuffle()
             return .success })
 
         remoteCommandCenter.changePlaybackPositionCommand.isEnabled = true

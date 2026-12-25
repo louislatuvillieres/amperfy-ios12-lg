@@ -42,6 +42,7 @@ public class AmperKit {
     public lazy var notificationHandler: EventNotificationHandler = {
         return EventNotificationHandler()
     }()
+    private var audioSessionHandler: AudioSessionHandler? // the notification center doesn't keep it alive
     public lazy var player: PlayerFacade = {
         let backendAudioPlayer = BackendAudioPlayer(mediaPlayer: AVPlayer(), eventLogger: eventLogger, backendApi: backendApi, playableDownloader: playableDownloadManager, cacheProxy: library, userStatistics: userStatistics)
         let playerData = library.getPlayerData()
@@ -59,6 +60,7 @@ public class AmperKit {
         let audioSessionHandler = AudioSessionHandler(musicPlayer: curPlayer)
         audioSessionHandler.configureObserverForAudioSessionInterruption(audioSession: AVAudioSession.sharedInstance())
         audioSessionHandler.configureBackgroundPlayback(audioSession: AVAudioSession.sharedInstance())
+        self.audioSessionHandler = audioSessionHandler
         let nowPlayingInfoCenterHandler = NowPlayingInfoCenterHandler(musicPlayer: curPlayer, backendAudioPlayer: backendAudioPlayer, nowPlayingInfoCenter: MPNowPlayingInfoCenter.default(), persistentStorage: persistentStorage)
         curPlayer.addNotifier(notifier: nowPlayingInfoCenterHandler)
         let remoteCommandCenterHandler = RemoteCommandCenterHandler(musicPlayer: facadeImpl, backendAudioPlayer: backendAudioPlayer, remoteCommandCenter: MPRemoteCommandCenter.shared())

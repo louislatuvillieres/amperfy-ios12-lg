@@ -5,6 +5,7 @@ import os.log
 
 protocol BackendAudioPlayerNotifiable {
     func didElapsedTimeChange()
+    func pause()
     func stop()
     func playPrevious()
     func playNext()
@@ -29,6 +30,7 @@ class BackendAudioPlayer {
     private let semaphore = DispatchSemaphore(value: 1)
     /// Downloaded once it is no longer playing: a download now would compete with its own stream
     private var streamedPlayableToCache: AbstractPlayable?
+    private var itemStatusObservation: NSKeyValueObservation?
     
     public var isOfflineMode: Bool = false
     public var isAutoCachePlayedItems: Bool = true
@@ -78,6 +80,23 @@ class BackendAudioPlayer {
     
     @objc private func itemFinishedPlaying() {
         responder?.didItemFinishedPlaying()
+    }
+    
+    @objc private func itemFailedToPlay(notification: Notification) {
+        guard let item = notification.object as? AVPlayerItem else { return }
+        handleFailure(of: item)
+    }
+    
+    private func handleFailure(of item: AVPlayerItem) {
+        DispatchQueue.main.async {
+            // One failure can be reported twice, or after the next song has started
+            guard self.player.currentItem === item else { return }
+            // Without an item the next tap on play loads the song again
+            self.streamedPlayableToCache = nil
+            self.clearPlayer()
+            self.responder?.pause()
+            self.eventLogger.info(topic: "Player Info", statusCode: .playerError, message: "The song could not be played. \(item.error?.localizedDescription ?? "")", displayPopup: true)
+        }
     }
     
     func continuePlay() {
@@ -134,6 +153,12 @@ class BackendAudioPlayer {
     
     private func clearPlayer() {
         playType = nil
+        removeCurrentItem()
+    }
+    
+    private func removeCurrentItem() {
+        NotificationCenter.default.removeObserver(self)
+        itemStatusObservation = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
     }
@@ -158,9 +183,8 @@ class BackendAudioPlayer {
     }
 
     private func insert(playable: AbstractPlayable, withUrl url: URL, mimeType: String?) {
-        player.pause()
-        player.replaceCurrentItem(with: nil)
-        var item: AVPlayerItem?
+        removeCurrentItem()
+        let item: AVPlayerItem
         if let mimeType = mimeType {
             let asset: AVURLAsset = AVURLAsset(url: url, options: ["AVURLAssetOutOfBandMIMETypeKey" : mimeType])
             item = AVPlayerItem(asset: asset)
@@ -168,7 +192,11 @@ class BackendAudioPlayer {
             item = AVPlayerItem(url: url)
         }
         player.replaceCurrentItem(with: item)
-        NotificationCenter.default.addObserver(self, selector: #selector(itemFinishedPlaying), name: NSNotification.Name.AVPlayerItemDidPlayToEndTime, object: player.currentItem)
+        NotificationCenter.default.addObserver(self, selector: #selector(itemFinishedPlaying), name: NSNotification.Name.AVPlayerItemDidPlayToEndTime, object: item)
+        NotificationCenter.default.addObserver(self, selector: #selector(itemFailedToPlay), name: NSNotification.Name.AVPlayerItemFailedToPlayToEndTime, object: item)
+        itemStatusObservation = item.observe(\.status) { [weak self] (item, _) in
+            if item.status == .failed { self?.handleFailure(of: item) }
+        }
     }
 
 }

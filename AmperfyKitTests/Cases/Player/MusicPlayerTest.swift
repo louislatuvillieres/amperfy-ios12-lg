@@ -74,7 +74,7 @@ class MOCK_LibrarySyncer: LibrarySyncer {
     func syncUpload(playlistToUpdateName playlist: Playlist, library: LibraryStorage) {}
     func syncUpload(playlistToAddSongs playlist: Playlist, songs: [Song], library: LibraryStorage) {}
     func syncUpload(playlistToDeleteSong playlist: Playlist, index: Int, library: LibraryStorage) {}
-    func syncUpload(playlistToUpdateOrder playlist: Playlist, library: LibraryStorage) {}
+    func syncUpload(playlistToUpdateOrder playlist: Playlist, songIds: [String], library: LibraryStorage) {}
     func syncUpload(playlistToDelete playlist: Playlist) {}
     func syncDownPodcastsWithoutEpisodes(library: LibraryStorage) {}
     func sync(podcast: Podcast, library: LibraryStorage) {}
@@ -1076,6 +1076,56 @@ class MusicPlayerTest: XCTestCase {
         testPlayer.playNext()
         XCTAssertEqual(playerData.currentIndex, 0)
         XCTAssertEqual(testPlayer.currentlyPlaying?.id, songCached.id)
+    }
+    
+    func testPlayNext_RepeatAll_OnlyOneSong_KeepsPlaying() {
+        testPlayer.play(context: PlayContext(name: "", playables: [songToDownload]))
+        testPlayer.setRepeatMode(.all)
+        testPlayer.playNext()
+        XCTAssertTrue(testPlayer.isPlaying)
+    }
+    
+    private func waitForMainQueue() {
+        let done = expectation(description: "main queue")
+        DispatchQueue.main.async { done.fulfill() }
+        wait(for: [done], timeout: 5)
+    }
+    
+    func testFailedItemPausesThePlayer() {
+        testPlayer.play(context: PlayContext(name: "", playables: [songToDownload]))
+        XCTAssertTrue(testPlayer.isPlaying)
+        NotificationCenter.default.post(name: .AVPlayerItemFailedToPlayToEndTime, object: mockAVPlayer.currentItem)
+        waitForMainQueue()
+        XCTAssertFalse(testPlayer.isPlaying)
+        testPlayer.play()
+        XCTAssertTrue(testPlayer.isPlaying)
+    }
+    
+    func testUnpluggedHeadphonesPauseThePlayer() {
+        let session = AVAudioSession.sharedInstance()
+        let handler = AudioSessionHandler(musicPlayer: testMusicPlayer)
+        handler.configureObserverForAudioSessionInterruption(audioSession: session)
+        testPlayer.play(context: PlayContext(name: "", playables: [songToDownload]))
+        NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification, object: session, userInfo: [AVAudioSessionRouteChangeReasonKey: NSNumber(value: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue)])
+        waitForMainQueue()
+        XCTAssertFalse(testPlayer.isPlaying)
+    }
+    
+    func testInterruptionResumesOnlyWhatWasPlaying() {
+        let session = AVAudioSession.sharedInstance()
+        let handler = AudioSessionHandler(musicPlayer: testMusicPlayer)
+        handler.configureObserverForAudioSessionInterruption(audioSession: session)
+        func interrupt() {
+            NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: session, userInfo: [AVAudioSessionInterruptionTypeKey: NSNumber(value: AVAudioSession.InterruptionType.began.rawValue)])
+            XCTAssertFalse(testPlayer.isPlaying)
+            NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: session, userInfo: [AVAudioSessionInterruptionTypeKey: NSNumber(value: AVAudioSession.InterruptionType.ended.rawValue), AVAudioSessionInterruptionOptionKey: NSNumber(value: AVAudioSession.InterruptionOptions.shouldResume.rawValue)])
+        }
+        testPlayer.play(context: PlayContext(name: "", playables: [songToDownload]))
+        interrupt()
+        XCTAssertTrue(testPlayer.isPlaying)
+        testPlayer.pause()
+        interrupt()
+        XCTAssertFalse(testPlayer.isPlaying)
     }
     
     func testPlayNext_StartPlayIfPaused() {
