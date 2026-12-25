@@ -1,4 +1,6 @@
 import XCTest
+import CoreData
+import SQLite3
 @testable import AmperfyKit
 
 class HelperTest: XCTestCase {
@@ -64,6 +66,54 @@ class HelperTest: XCTestCase {
         let names = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map { $0.name } ?? []
         XCTAssertTrue(names.contains("p"))
         XCTAssertFalse(names.contains("t"))
+    }
+    
+    func testIdIndexesAreUsedAndCoreDataStillWorks() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appendingPathComponent("Test.sqlite")
+        
+        func openStore() -> NSPersistentContainer {
+            let container = NSPersistentContainer(name: "Amperfy", managedObjectModel: PersistentStorage.managedObjectModel)
+            container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: storeURL)]
+            container.loadPersistentStores { XCTAssertNil($1) }
+            return container
+        }
+        let container = openStore()
+        PersistentStorage.createIdIndexes(at: storeURL)
+        let storage = LibraryStorage(context: container.viewContext)
+        storage.createSong().id = "abc"
+        XCTAssertTrue(storage.saveContext())
+        XCTAssertNotNil(storage.getSong(id: "abc"))
+        
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(storeURL.path, &database), SQLITE_OK)
+        for (table, index) in [("ZABSTRACTLIBRARYENTITY", "AMPERFY_ENTITY_ID"), ("ZARTWORK", "AMPERFY_ARTWORK_ID")] {
+            var statement: OpaquePointer?
+            let filter = table == "ZARTWORK" ? "ZID = 'x'" : "ZID = 'x' AND Z_ENT = 1"
+            XCTAssertEqual(sqlite3_prepare_v2(database, "EXPLAIN QUERY PLAN SELECT * FROM \(table) WHERE \(filter)", -1, &statement, nil), SQLITE_OK)
+            XCTAssertEqual(sqlite3_step(statement), SQLITE_ROW)
+            XCTAssertTrue(String(cString: sqlite3_column_text(statement, 3)).contains(index))
+            sqlite3_finalize(statement)
+        }
+        sqlite3_close(database)
+        
+        // Core Data still accepts the store the next time the app starts
+        try container.persistentStoreCoordinator.persistentStores.forEach { try container.persistentStoreCoordinator.remove($0) }
+        XCTAssertNotNil(LibraryStorage(context: openStore().viewContext).getSong(id: "abc"))
+    }
+    
+    func testDeletedAlbumKeepsSharedArtwork() {
+        let artwork = library.createArtwork()
+        let album = library.createAlbum()
+        let song = library.createSong()
+        album.artwork = artwork
+        song.artwork = artwork
+        library.deleteAlbum(album: album)
+        library.saveContext()
+        XCTAssertNotNil(song.artwork)
+        XCTAssertFalse(artwork.managedObject.isDeleted)
     }
     
     func testSeeder() {

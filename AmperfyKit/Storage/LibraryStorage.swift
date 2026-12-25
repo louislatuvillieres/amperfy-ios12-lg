@@ -38,7 +38,7 @@ public class LibraryStorage: PlayableFileCachable {
             os_log("Duplicated Artist (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadArtist.name)
             for artist in artistDuplicates {
                 artist.managedObject.passOwnership(to: leadArtist.managedObject)
-                context.delete(artist.managedObject)
+                delete(artist.managedObject)
             }
         }
     }
@@ -50,7 +50,7 @@ public class LibraryStorage: PlayableFileCachable {
             os_log("Duplicated Album (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadAlbum.name)
             for album in albumDuplicates {
                 album.managedObject.passOwnership(to: leadAlbum.managedObject)
-                context.delete(album.managedObject)
+                delete(album.managedObject)
             }
         }
     }
@@ -72,7 +72,7 @@ public class LibraryStorage: PlayableFileCachable {
                 if let download = song.managedObject.download {
                     context.delete(download)
                 }
-                context.delete(song.managedObject)
+                delete(song.managedObject)
             }
         }
     }
@@ -93,7 +93,7 @@ public class LibraryStorage: PlayableFileCachable {
                 if let download = podcastEpisode.managedObject.download {
                     context.delete(download)
                 }
-                context.delete(podcastEpisode.managedObject)
+                delete(podcastEpisode.managedObject)
             }
         }
     }
@@ -105,7 +105,7 @@ public class LibraryStorage: PlayableFileCachable {
             os_log("Duplicated Podcast (count %i) (id: %s): %s", log: log, type: .info, $0.count, $0.id, leadPodcast.name)
             for podcast in podcastDuplicates {
                 podcast.managedObject.passOwnership(to: leadPodcast.managedObject)
-                context.delete(podcast.managedObject)
+                delete(podcast.managedObject)
             }
         }
     }
@@ -279,13 +279,21 @@ public class LibraryStorage: PlayableFileCachable {
         return Genre(managedObject: genreMO)
     }
     
+    /// Deleting an entry deletes its artwork too: keep one that others still show
+    private func delete(_ entityMO: AbstractLibraryEntityMO) {
+        if (entityMO.artwork?.owners?.count ?? 0) > 1 {
+            entityMO.artwork = nil
+        }
+        context.delete(entityMO)
+    }
+    
     func createArtist() -> Artist {
         let artistMO = ArtistMO(context: context)
         return Artist(managedObject: artistMO)
     }
     
     func deleteArtist(artist: Artist) {
-        context.delete(artist.managedObject)
+        delete(artist.managedObject)
     }
     
     func createAlbum() -> Album {
@@ -294,7 +302,7 @@ public class LibraryStorage: PlayableFileCachable {
     }
     
     func deleteAlbum(album: Album) {
-        context.delete(album.managedObject)
+        delete(album.managedObject)
     }
     
     func createPodcast() -> Podcast {
@@ -303,7 +311,7 @@ public class LibraryStorage: PlayableFileCachable {
     }
     
     func deletePodcast(_ podcast: Podcast) {
-        context.delete(podcast.managedObject)
+        delete(podcast.managedObject)
     }
     
     func createPodcastEpisode() -> PodcastEpisode {
@@ -345,7 +353,7 @@ public class LibraryStorage: PlayableFileCachable {
     }
     
     func deleteDirectory(directory: Directory) {
-        context.delete(directory.managedObject)
+        delete(directory.managedObject)
     }
     
     func createLogEntry() -> LogEntry {

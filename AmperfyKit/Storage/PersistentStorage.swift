@@ -1,6 +1,7 @@
 import Foundation
 import CoreData
 import Security
+import SQLite3
 import os.log
 
 public enum ArtworkDownloadSetting: Int, CaseIterable {
@@ -262,6 +263,20 @@ public class PersistentStorage {
     
     static var managedObjectModel: NSManagedObjectModel = NSManagedObjectModel.mergedModel(from: [Bundle.main])!
 
+    /// Every synced song, album and artwork is looked up by its id: without an index each lookup reads the whole table.
+    /// Created directly in the database: a new model version would copy the whole store, too much for a 1 GB phone.
+    static func createIdIndexes(at storeURL: URL) {
+        var database: OpaquePointer?
+        defer { sqlite3_close(database) }
+        guard sqlite3_open_v2(storeURL.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { return }
+        sqlite3_busy_timeout(database, 1000)
+        let sql = "CREATE INDEX IF NOT EXISTS AMPERFY_ENTITY_ID ON ZABSTRACTLIBRARYENTITY (ZID, Z_ENT);"
+            + "CREATE INDEX IF NOT EXISTS AMPERFY_ARTWORK_ID ON ZARTWORK (ZID);"
+        if sqlite3_exec(database, sql, nil, nil, nil) != SQLITE_OK {
+            os_log("Id indexes could not be created: %s", log: OSLog(subsystem: "Amperfy", category: "PersistentStorage"), type: .error, String(cString: sqlite3_errmsg(database)))
+        }
+    }
+
     public lazy var persistentContainer: NSPersistentContainer = {
         /*
          The persistent container for the application. This implementation
@@ -300,6 +315,7 @@ public class PersistentStorage {
                 fatalError("Unresolved error \(error), \(error.userInfo)")
             }
         })
+        PersistentStorage.createIdIndexes(at: storeURL)
 
         return container
     }()
