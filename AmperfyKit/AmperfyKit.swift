@@ -44,17 +44,17 @@ public class AmperKit {
     }()
     private var audioSessionHandler: AudioSessionHandler? // the notification center doesn't keep it alive
     public lazy var player: PlayerFacade = {
-        let backendAudioPlayer = BackendAudioPlayer(mediaPlayer: AVPlayer(), eventLogger: eventLogger, backendApi: backendApi, playableDownloader: playableDownloadManager, cacheProxy: library, userStatistics: userStatistics)
+        let backendAudioPlayer = BackendAudioPlayer(mediaPlayer: AVPlayer(), eventLogger: eventLogger, backendApi: backendApi, playableDownloader: playableDownloadManager, cacheProxy: library)
         let playerData = library.getPlayerData()
         let queueHandler = PlayQueueHandler(playerData: playerData)
-        let curPlayer = AudioPlayer(coreData: playerData, queueHandler: queueHandler, backendAudioPlayer: backendAudioPlayer, userStatistics: userStatistics)
+        let curPlayer = AudioPlayer(coreData: playerData, queueHandler: queueHandler, backendAudioPlayer: backendAudioPlayer)
         
         let playerDownloadPreparationHandler = PlayerDownloadPreparationHandler(playerStatus: playerData, queueHandler: queueHandler, playableDownloadManager: playableDownloadManager)
         curPlayer.addNotifier(notifier:  playerDownloadPreparationHandler)
         let songPlayedSyncer = SongPlayedSyncer(musicPlayer: curPlayer, backendAudioPlayer: backendAudioPlayer, scrobbleSyncer: scrobbleSyncer)
         curPlayer.addNotifier(notifier: songPlayedSyncer)
 
-        let facadeImpl = PlayerFacadeImpl(playerStatus: playerData, queueHandler: queueHandler, musicPlayer: curPlayer, library: library, playableDownloadManager: playableDownloadManager, backendAudioPlayer: backendAudioPlayer, userStatistics: userStatistics)
+        let facadeImpl = PlayerFacadeImpl(playerStatus: playerData, queueHandler: queueHandler, musicPlayer: curPlayer, library: library, playableDownloadManager: playableDownloadManager, backendAudioPlayer: backendAudioPlayer)
         facadeImpl.isOfflineMode = persistentStorage.settings.isOfflineMode
         
         let audioSessionHandler = AudioSessionHandler(musicPlayer: curPlayer)
@@ -125,9 +125,6 @@ public class AmperKit {
     }()
     public lazy var libraryUpdater = {
         return LibraryUpdater(persistentStorage: persistentStorage, backendApi: backendApi)
-    }()
-    public lazy var userStatistics = {
-        return library.getUserStatistics(appVersion: Self.version)
     }()
     public lazy var popupDisplaySemaphore = {
         return DispatchSemaphore(value: 1)

@@ -23,7 +23,6 @@ class BackendAudioPlayer {
     private let playableDownloader: DownloadManageable
     private let cacheProxy: PlayableFileCachable
     private let backendApi: BackendApi
-    private let userStatistics: UserStatistics
     private let player: AVPlayer
     private let eventLogger: EventLogger
     private let updateElapsedTimeInterval = CMTime(seconds: 1.0, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
@@ -40,9 +39,6 @@ class BackendAudioPlayer {
     var responder: BackendAudioPlayerNotifiable?
     var isPlayableLoaded: Bool {
         return player.currentItem?.status == AVPlayerItem.Status.readyToPlay
-    }
-    var isStopped: Bool {
-        return playType == nil
     }
     var elapsedTime: Double {
         guard isPlayableLoaded else { return 0.0 }
@@ -62,13 +58,12 @@ class BackendAudioPlayer {
         return player.currentItem != nil
     }
     
-    init(mediaPlayer: AVPlayer, eventLogger: EventLogger, backendApi: BackendApi, playableDownloader: DownloadManageable, cacheProxy: PlayableFileCachable, userStatistics: UserStatistics) {
+    init(mediaPlayer: AVPlayer, eventLogger: EventLogger, backendApi: BackendApi, playableDownloader: DownloadManageable, cacheProxy: PlayableFileCachable) {
         self.player = mediaPlayer
         self.backendApi = backendApi
         self.eventLogger = eventLogger
         self.playableDownloader = playableDownloader
         self.cacheProxy = cacheProxy
-        self.userStatistics = userStatistics
 
         self.player.allowsExternalPlayback = false // Disable video transmission via AirPlay -> only audio
         player.addPeriodicTimeObserver(forInterval: updateElapsedTimeInterval, queue: DispatchQueue.main) { [weak self] time in
@@ -166,7 +161,6 @@ class BackendAudioPlayer {
     private func insertCachedPlayable(playable: AbstractPlayable, fileURL: URL) {
         os_log(.default, "Play item: %s", playable.displayString)
         playType = .cache
-        if playable.isSong { userStatistics.playedSong(isPlayedFromCache: true) }
         // The stored file is the original or a server transcode: announce it by what it really is
         insert(playable: playable, withUrl: fileURL, mimeType: fileURL.audioFileFormat?.mimeType)
     }
@@ -178,7 +172,6 @@ class BackendAudioPlayer {
         }
         os_log(.default, "Stream item: %s", playable.displayString)
         playType = .stream
-        if playable.isSong { userStatistics.playedSong(isPlayedFromCache: false) }
         insert(playable: playable, withUrl: streamUrl, mimeType: playable.streamedContentType)
     }
 

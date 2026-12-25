@@ -10,7 +10,6 @@ class SettingsPlayerVC: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         appDelegate = (UIApplication.shared.delegate as! AppDelegate)
-        appDelegate.userStatistics.visited(.settingsPlayer)
         
         autoCachePlayedSongsSwitch.isOn = appDelegate.player.isAutoCachePlayedItems
     }

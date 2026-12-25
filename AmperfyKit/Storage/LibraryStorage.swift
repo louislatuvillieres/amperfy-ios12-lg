@@ -145,24 +145,6 @@ public class LibraryStorage: PlayableFileCachable {
         }
     }
     
-    func getInfo() -> LibraryInfo {
-        var libraryInfo = LibraryInfo()
-        libraryInfo.artistCount = artistCount
-        libraryInfo.albumCount = albumCount
-        libraryInfo.songCount = songCount
-        libraryInfo.cachedSongCount = cachedSongCount
-        libraryInfo.playlistCount = playlistCount
-        libraryInfo.cachedSongSize = cachedPlayableSizeInByte.asByteString
-        libraryInfo.genreCount = genreCount
-        libraryInfo.syncWaveCount = syncWaveCount
-        libraryInfo.artworkCount = artworkCount
-        libraryInfo.musicFolderCount = musicFolderCount
-        libraryInfo.directoryCount = directoryCount
-        libraryInfo.podcastCount = podcastCount
-        libraryInfo.podcastEpisodeCount = podcastEpisodeCount
-        return libraryInfo
-    }
-    
     public var genreCount: Int {
         return (try? context.count(for: GenreMO.fetchRequest())) ?? 0
     }
@@ -310,10 +292,6 @@ public class LibraryStorage: PlayableFileCachable {
         return Podcast(managedObject: podcastMO)
     }
     
-    func deletePodcast(_ podcast: Podcast) {
-        delete(podcast.managedObject)
-    }
-    
     func createPodcastEpisode() -> PodcastEpisode {
         let podcastEpisodeMO = PodcastEpisodeMO(context: context)
         return PodcastEpisode(managedObject: podcastEpisodeMO)
@@ -332,10 +310,6 @@ public class LibraryStorage: PlayableFileCachable {
     func createScrobbleEntry() -> ScrobbleEntry {
         let scrobbleEntryMO = ScrobbleEntryMO(context: context)
         return ScrobbleEntry(managedObject: scrobbleEntryMO)
-    }
-    
-    func deleteScrobbleEntry(_ scrobbleEntry: ScrobbleEntry) {
-        context.delete(scrobbleEntry.managedObject)
     }
     
     func createMusicFolder() -> MusicFolder {
@@ -360,13 +334,6 @@ public class LibraryStorage: PlayableFileCachable {
         let logEntryMO = LogEntryMO(context: context)
         logEntryMO.creationDate = Date()
         return LogEntry(managedObject: logEntryMO)
-    }
-    
-    private func createUserStatistics(appVersion: String) -> UserStatistics {
-        let userStatistics = UserStatisticsMO(context: context)
-        userStatistics.creationDate = Date()
-        userStatistics.appVersion = appVersion
-        return UserStatistics(managedObject: userStatistics, library: self)
     }
     
     public func deleteCache(ofPlayable playable: AbstractPlayable) {
@@ -406,14 +373,6 @@ public class LibraryStorage: PlayableFileCachable {
         return EmbeddedArtwork(managedObject: EmbeddedArtworkMO(context: context))
     }
     
-    func deleteEmbeddedArtworks() {
-        let fetchRequest = EmbeddedArtworkMO.fetchRequest()
-        guard let artworks = try? context.fetch(fetchRequest) else { return }
-        for artwork in artworks {
-            context.delete(artwork)
-        }
-    }
-
     func createArtwork() -> Artwork {
         return Artwork(managedObject: ArtworkMO(context: context))
     }
@@ -443,10 +402,6 @@ public class LibraryStorage: PlayableFileCachable {
         context.delete(item.managedObject)
     }
     
-    func deleteSyncWave(item: SyncWave) {
-        context.delete(item.managedObject)
-    }
-
     func createSyncWave() -> SyncWave {
         let syncWaveCount = Int16(getSyncWaves().count)
         let syncWaveMO = SyncWaveMO(context: context)
@@ -1038,27 +993,6 @@ public class LibraryStorage: PlayableFileCachable {
         fetchRequest.fetchLimit = 1
         let syncWaves = try? context.fetch(fetchRequest)
         return syncWaves?.lazy.compactMap{ SyncWave(managedObject: $0) }.first
-    }
-    
-    func getUserStatistics(appVersion: String) -> UserStatistics {
-        let fetchRequest: NSFetchRequest<UserStatisticsMO> = UserStatisticsMO.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "%K == %@", #keyPath(UserStatisticsMO.appVersion), appVersion)
-        fetchRequest.fetchLimit = 1
-        if let foundUserStatistics = try? context.fetch(fetchRequest).first {
-            return UserStatistics(managedObject: foundUserStatistics, library: self)
-        } else {
-            os_log("New UserStatistics for app version %s created", log: log, type: .info, appVersion)
-            let createdUserStatistics = createUserStatistics(appVersion: appVersion)
-            saveContext()
-            return createdUserStatistics
-        }
-    }
-    
-    func getAllUserStatistics() -> [UserStatistics] {
-        let fetchRequest: NSFetchRequest<UserStatisticsMO> = UserStatisticsMO.fetchRequest()
-        let foundUserStatistics = try? context.fetch(fetchRequest)
-        let userStatistics = foundUserStatistics?.compactMap{ UserStatistics(managedObject: $0, library: self) }
-        return userStatistics ?? [UserStatistics]()
     }
     
     func getMusicFolders() -> [MusicFolder] {

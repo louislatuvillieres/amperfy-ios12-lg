@@ -13,7 +13,6 @@ class PlaylistDetailVC: SingleFetchedResultsTableViewController<PlaylistItemMO> 
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.playlistDetail)
         fetchedResultsController = PlaylistItemsFetchedResultsController(forPlaylist: playlist, managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)
         singleFetchedResultsController = fetchedResultsController
         

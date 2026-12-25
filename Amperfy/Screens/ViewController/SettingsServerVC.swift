@@ -15,7 +15,6 @@ class SettingsServerVC: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         appDelegate = (UIApplication.shared.delegate as! AppDelegate)
-        appDelegate.userStatistics.visited(.settingsServer)
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -38,7 +37,7 @@ class SettingsServerVC: UITableViewController {
         alert.addAction(UIAlertAction(title: "OK", style: .default, handler: { action in
             if let newPassword = alert.textFields?.first?.text,
                let loginCredentials = self.appDelegate.persistentStorage.loginCredentials {
-                loginCredentials.changePasswordAndHash(password: newPassword)
+                loginCredentials.changePassword(password: newPassword)
                 DispatchQueue.global().async {
                     let isValid = self.appDelegate.backendProxy.isAuthenticationValid(credentials: loginCredentials)
                     DispatchQueue.main.async {

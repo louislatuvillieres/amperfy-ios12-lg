@@ -15,7 +15,6 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.songs)
         
         change(sortType: appDelegate.persistentStorage.settings.songsSortSetting)
         

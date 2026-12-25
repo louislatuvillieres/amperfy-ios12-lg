@@ -22,7 +22,6 @@ class SettingsLibraryVC: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         appDelegate = (UIApplication.shared.delegate as! AppDelegate)
-        appDelegate.userStatistics.visited(.settingsLibrary)
         
         autoDownloadLastestSongsSwitch.isOn = appDelegate.persistentStorage.settings.isAutoDownloadLatestSongsActive
         updateValues()

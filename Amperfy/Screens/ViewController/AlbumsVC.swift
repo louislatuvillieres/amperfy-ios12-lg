@@ -13,7 +13,6 @@ class AlbumsVC: SingleFetchedResultsTableViewController<AlbumMO> {
     override func viewDidLoad() {
         super.viewDidLoad()
         isGrid = true
-        appDelegate.userStatistics.visited(.albums)
         
         change(sortType: appDelegate.persistentStorage.settings.albumsSortSetting)
         

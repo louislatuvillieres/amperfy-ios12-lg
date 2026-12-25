@@ -10,7 +10,6 @@ class DownloadsVC: SingleFetchedResultsTableViewController<DownloadMO> {
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.downloads)
         downloadManager = appDelegate.playableDownloadManager
         
         fetchedResultsController = DownloadsFetchedResultsController(managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)

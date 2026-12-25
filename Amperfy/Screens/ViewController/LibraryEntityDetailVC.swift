@@ -444,7 +444,6 @@ class LibraryEntityDetailVC: UIViewController {
         guard let artist = (entityContainer as? AbstractPlayable)?.asSong?.artist ?? album?.artist else { return }
         let rootView = self.rootView
         dismiss(animated: true) {
-            self.appDelegate.userStatistics.usedAction(.alertGoToArtist)
             let artistDetailVC = ArtistDetailVC.instantiateFromAppStoryboard()
             artistDetailVC.artist = artist
             artistDetailVC.albumToScrollTo = album
@@ -457,7 +456,6 @@ class LibraryEntityDetailVC: UIViewController {
         guard let album = song?.album else { return }
         let rootView = self.rootView
         dismiss(animated: true) {
-            self.appDelegate.userStatistics.usedAction(.alertGoToAlbum)
             let albumDetailVC = AlbumDetailVC.instantiateFromAppStoryboard()
             albumDetailVC.album = album
             albumDetailVC.songToScrollTo = song

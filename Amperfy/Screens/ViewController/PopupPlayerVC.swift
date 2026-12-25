@@ -63,7 +63,6 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        appDelegate.userStatistics.visited(.popupPlayer)
         reloadData()
         adjustConstraintsForCompactPlayer()
         self.playerView?.viewWillAppear(animated)
@@ -302,7 +301,6 @@ class PopupPlayerVC: UIViewController, UITableViewDelegate, UITableViewDataSourc
     }
     
     func optionsPressed() {
-        appDelegate.userStatistics.usedAction(.playerOptions)
         guard let playable = self.player.currentlyPlaying else { return }
         let detailVC = LibraryEntityDetailVC()
         detailVC.display(container: playable, on: self, playContextCb: nil)

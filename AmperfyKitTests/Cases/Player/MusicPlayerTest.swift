@@ -137,7 +137,6 @@ class MusicPlayerTest: XCTestCase {
     var library: LibraryStorage!
     var mockAlertDisplayer: MOCK_AlertDisplayable!
     var eventLogger: EventLogger!
-    var userStatistics: UserStatistics!
     var songDownloader: MOCK_SongDownloader!
     var backendApi: MOCK_BackendApi!
     var backendPlayer: BackendAudioPlayer!
@@ -159,13 +158,12 @@ class MusicPlayerTest: XCTestCase {
         mockAVPlayer = MOCK_AVPlayer()
         mockAlertDisplayer = MOCK_AlertDisplayable()
         eventLogger = EventLogger(persistentContainer: cdHelper.persistentContainer)
-        userStatistics = library.getUserStatistics(appVersion: "")
         backendApi = MOCK_BackendApi()
-        backendPlayer = BackendAudioPlayer(mediaPlayer: mockAVPlayer, eventLogger: eventLogger, backendApi: backendApi, playableDownloader: songDownloader, cacheProxy: library, userStatistics: userStatistics)
+        backendPlayer = BackendAudioPlayer(mediaPlayer: mockAVPlayer, eventLogger: eventLogger, backendApi: backendApi, playableDownloader: songDownloader, cacheProxy: library)
         playerData = library.getPlayerData()
         testQueueHandler = PlayQueueHandler(playerData: playerData)
-        testMusicPlayer = AudioPlayer(coreData: playerData, queueHandler: testQueueHandler, backendAudioPlayer: backendPlayer, userStatistics: userStatistics)
-        testPlayer = PlayerFacadeImpl(playerStatus: playerData, queueHandler: testQueueHandler, musicPlayer: testMusicPlayer, library: library, playableDownloadManager: songDownloader, backendAudioPlayer: backendPlayer, userStatistics: userStatistics)
+        testMusicPlayer = AudioPlayer(coreData: playerData, queueHandler: testQueueHandler, backendAudioPlayer: backendPlayer)
+        testPlayer = PlayerFacadeImpl(playerStatus: playerData, queueHandler: testQueueHandler, musicPlayer: testMusicPlayer, library: library, playableDownloadManager: songDownloader, backendAudioPlayer: backendPlayer)
         
         guard let songCachedFetched = library.getSong(id: "36") else { XCTFail(); return }
         songCached = songCachedFetched

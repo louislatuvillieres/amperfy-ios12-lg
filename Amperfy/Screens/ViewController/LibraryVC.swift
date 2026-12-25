@@ -25,7 +25,6 @@ class LibraryVC: UITableViewController {
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        appDelegate.userStatistics.visited(.library)
         tableView.reloadData()
         recentAlbumsView.albums = appDelegate.library.getRecentAlbums()
         layoutRecentAlbums()

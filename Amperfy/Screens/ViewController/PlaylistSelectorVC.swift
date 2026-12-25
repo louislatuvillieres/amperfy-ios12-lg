@@ -13,7 +13,6 @@ class PlaylistSelectorVC: SingleFetchedResultsTableViewController<PlaylistMO> {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.playlistSelector)
         
         change(sortType: appDelegate.persistentStorage.settings.playlistsSortSetting)
         fetchedResultsController = PlaylistSelectorFetchedResultsController(managedObjectContext: appDelegate.persistentStorage.context, sortType: appDelegate.persistentStorage.settings.playlistsSortSetting, isGroupedInAlphabeticSections: true)

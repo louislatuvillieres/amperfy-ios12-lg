@@ -59,9 +59,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     public lazy var libraryUpdater = {
         return AmperKit.shared.libraryUpdater
     }()
-    public lazy var userStatistics = {
-        return AmperKit.shared.userStatistics
-    }()
     public lazy var popupDisplaySemaphore = {
         return AmperKit.shared.popupDisplaySemaphore
     }()
@@ -124,7 +121,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if player.playerMode == .podcast {
             player.setPlayerMode(.music)
         }
-        userStatistics.sessionStarted()
         let initialViewController = TabBarVC.instantiateFromAppStoryboard()
         self.window?.rootViewController = initialViewController
         self.window?.makeKeyAndVisible()        

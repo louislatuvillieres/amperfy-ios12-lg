@@ -118,14 +118,12 @@ class PlayerFacadeImpl: PlayerFacade {
     private var queueHandler: PlayQueueHandler
     private let backendAudioPlayer: BackendAudioPlayer
     private let musicPlayer: AudioPlayer
-    private let userStatistics: UserStatistics
     
-    init(playerStatus: PlayerStatusPersistent, queueHandler: PlayQueueHandler, musicPlayer: AudioPlayer, library: LibraryStorage, playableDownloadManager: DownloadManageable, backendAudioPlayer: BackendAudioPlayer, userStatistics: UserStatistics) {
+    init(playerStatus: PlayerStatusPersistent, queueHandler: PlayQueueHandler, musicPlayer: AudioPlayer, library: LibraryStorage, playableDownloadManager: DownloadManageable, backendAudioPlayer: BackendAudioPlayer) {
         self.playerStatus = playerStatus
         self.queueHandler = queueHandler
         self.backendAudioPlayer = backendAudioPlayer
         self.musicPlayer = musicPlayer
-        self.userStatistics = userStatistics
     }
     
     var prevQueue: [AbstractPlayable] {
@@ -208,7 +206,6 @@ class PlayerFacadeImpl: PlayerFacade {
     }
     
     func seek(toSecond: Double) {
-        userStatistics.usedAction(.playerSeek)
         backendAudioPlayer.seek(toSecond: toSecond)
     }
     

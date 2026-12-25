@@ -11,7 +11,6 @@ class AlbumDetailVC: SingleFetchedResultsTableViewController<SongMO> {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.albumDetail)
         fetchedResultsController = AlbumSongsFetchedResultsController(forAlbum: album, managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)
         singleFetchedResultsController = fetchedResultsController
         

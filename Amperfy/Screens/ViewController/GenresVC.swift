@@ -8,7 +8,6 @@ class GenresVC: SingleFetchedResultsTableViewController<GenreMO> {
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.genres)
         
         fetchedResultsController = GenreFetchedResultsController(managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: true)
         singleFetchedResultsController = fetchedResultsController

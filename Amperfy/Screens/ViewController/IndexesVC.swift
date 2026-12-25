@@ -9,7 +9,6 @@ class IndexesVC: SingleFetchedResultsTableViewController<DirectoryMO> {
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.indexes)
         
         fetchedResultsController = MusicFolderDirectoriesFetchedResultsController(for: musicFolder, managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)
         singleFetchedResultsController = fetchedResultsController

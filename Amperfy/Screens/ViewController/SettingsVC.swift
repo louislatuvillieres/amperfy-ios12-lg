@@ -19,7 +19,6 @@ class SettingsVC: UITableViewController {
     }
     
     override func viewWillAppear(_ animated: Bool) {
-        appDelegate.userStatistics.visited(.settings)
         offlineModeSwitch.isOn = appDelegate.persistentStorage.settings.isOfflineMode
     }
     

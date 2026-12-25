@@ -8,7 +8,6 @@ class EventLogVC: SingleFetchedResultsTableViewController<LogEntryMO> {
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.eventLog)
         
         fetchedResultsController = ErrorLogFetchedResultsController(managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)
         singleFetchedResultsController = fetchedResultsController

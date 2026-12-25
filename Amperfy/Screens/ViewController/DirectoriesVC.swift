@@ -10,7 +10,6 @@ class DirectoriesVC: BasicTableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.directories)
         
         subdirectoriesFetchedResultsController = DirectorySubdirectoriesFetchedResultsController(for: directory, managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)
         subdirectoriesFetchedResultsController.delegate = self

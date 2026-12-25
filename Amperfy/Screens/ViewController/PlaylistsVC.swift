@@ -11,7 +11,6 @@ class PlaylistsVC: SingleFetchedResultsTableViewController<PlaylistMO> {
     override func viewDidLoad() {
         super.viewDidLoad()
         isGrid = true
-        appDelegate.userStatistics.visited(.playlists)
         
         change(sortType: appDelegate.persistentStorage.settings.playlistsSortSetting)
 

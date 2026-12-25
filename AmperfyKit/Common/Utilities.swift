@@ -44,14 +44,6 @@ extension Int64 {
 }
 
 extension Int {
-    public mutating func setOtherRandomValue(in targetRange: ClosedRange<Int>) {
-        var newValue = 0
-        repeat {
-            newValue = Int.random(in: targetRange)
-        } while (newValue == self)
-        self = newValue
-    }
-    
     public var asDurationString: String {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.hour, .minute, .second]
@@ -59,62 +51,11 @@ extension Int {
         return formatter.string(from: TimeInterval(self))!
     }
     
-    public var asMinuteString: String {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.minute]
-        formatter.unitsStyle = .short
-        return formatter.string(from: TimeInterval(self))!
-    }
-
-    public var asDayString: String {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.day]
-        formatter.unitsStyle = .short
-        return formatter.string(from: TimeInterval(self))!
-    }
 }
 
 extension String {
     public func isFoundBy(searchText: String) -> Bool {
         return self.lowercased().contains(searchText.lowercased())
-    }
-    
-    public func isContainedIn(_ container: [String]) -> Bool {
-        return container.contains(self)
-    }
-    
-    public var asIso8601Date: Date? {
-        let dateFormatter = ISO8601DateFormatter()
-        return dateFormatter.date(from: self)
-    }
-    
-    public var asByteCount: Int? {
-        guard !self.isEmpty else { return nil }
-        if self.hasSuffix(" GB") {
-            let stringSize = self[..<self.index(self.endIndex, offsetBy: -3)]
-            guard let stringFloat = Float(stringSize) else { return nil }
-            return Int(stringFloat * 1000 * 1000 * 1000)
-        } else if self.hasSuffix(" MB") {
-            let stringSize = self[..<self.index(self.endIndex, offsetBy: -3)]
-            guard let stringFloat = Float(stringSize) else { return nil }
-            return Int(stringFloat * 1000 * 1000)
-        } else if self.hasSuffix(" KB") {
-            let stringSize = self[..<self.index(self.endIndex, offsetBy: -3)]
-            guard let stringFloat = Float(stringSize) else { return nil }
-            return Int(stringFloat * 1000)
-        } else if self.hasSuffix(" B") {
-            let stringSize = self[..<self.index(self.endIndex, offsetBy: -2)]
-            guard let stringFloat = Float(stringSize) else { return nil }
-            return Int(stringFloat)
-        } else {
-            return nil
-        }
-    }
-    
-    public var asDurationInSeconds: Int? {
-        let components = self.split{ $0 == ":" }.compactMap{ Int($0) }
-        guard components.count == 3 else { return nil }
-        return (components[0] * 60 * 24) + (components[1] * 60) + components[2]
     }
     
     public static var uppercaseAsciiLetters: String {
@@ -124,11 +65,6 @@ extension String {
     public static func generateRandomString(ofLength length: Int) -> String {
         let letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         return String((0..<length).map{ _ in letters.randomElement()! })
-    }
-    
-    public func deletingPrefix(_ prefix: String) -> String {
-        guard self.hasPrefix(prefix) else { return self }
-        return String(self.dropFirst(prefix.count))
     }
     
     private var html2AttributedString: NSAttributedString? {
@@ -163,50 +99,6 @@ extension Array {
 }
 
 extension UIColor {
-    public convenience init(hue: CGFloat, saturation: CGFloat, lightness: CGFloat, alpha: CGFloat) {
-        precondition(0...1 ~= hue &&
-                     0...1 ~= saturation &&
-                     0...1 ~= lightness &&
-                     0...1 ~= alpha, "input range is out of range 0...1")
-        
-        // from HSL TO HSB
-        var newSaturation: CGFloat = 0.0
-        let brightness = lightness + saturation * min(lightness, 1-lightness)
-        if brightness == 0 {
-            newSaturation = 0.0
-        } else {
-            newSaturation = 2 * (1 - lightness / brightness)
-        }
-        self.init(hue: hue, saturation: newSaturation, brightness: brightness, alpha: alpha)
-    }
-    
-    public func getHue(_ hue: UnsafeMutablePointer<CGFloat>?, saturation targetSaturation: UnsafeMutablePointer<CGFloat>?, lightness targetLightness: UnsafeMutablePointer<CGFloat>?, alpha targetAlpha: UnsafeMutablePointer<CGFloat>?) -> Bool {
-        var saturation, brightness, alpha: CGFloat
-        (saturation, brightness, alpha) = (0.0, 0.0, 0.0)
-        self.getHue(hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
-        // from HSB TO HSL
-        var newSaturation: CGFloat = 0.0
-        let lightness = brightness * (1 - saturation / 2)
-        if lightness == 0 || lightness == 1 {
-            newSaturation = 0.0
-        } else {
-            newSaturation = (brightness-lightness) / (min(lightness, 1-lightness))
-        }
-
-        targetSaturation?.pointee = newSaturation
-        targetLightness?.pointee = lightness
-        targetAlpha?.pointee = alpha
-        return true
-    }
-    
-    public func getWithLightness(of: CGFloat) -> UIColor{
-        precondition(0...1 ~= of, "input range is out of range 0...1")
-        var hue, saturation, lightness, alpha: CGFloat
-        (hue, saturation, lightness, alpha) = (0.0, 0.0, 0.0, 0.0)
-        _ = self.getHue(&hue, saturation: &saturation, lightness: &lightness, alpha: &alpha)
-        return UIColor(hue: hue, saturation: saturation, lightness: of, alpha: alpha)
-    }
-    
     // 007AFF
     // r:0 g:122 b:255
     // App accent, fixed rather than read from UIView().tintColor so a custom window tint can't change it
@@ -251,13 +143,6 @@ extension UIColor {
 }
 
 extension UIActivityIndicatorView {
-    public static var defaultStyle: Style {
-        if #available(iOS 13.0, *) {
-            return .medium
-        } else {
-            return .gray
-        }
-    }
 }
 
 extension NSObject {
@@ -267,18 +152,6 @@ extension NSObject {
 }
 
 extension Data {
-    public static func fetch(fromUrlString urlString: String) -> Data? {
-        var data: Data? = nil
-        guard let url = URL(string: urlString) else {
-            return nil
-        }
-        do {
-            let dataFromURL = try Data(contentsOf: url)
-            data = dataFromURL
-        } catch {}
-        return data
-    }
-
     public var html2AttributedString: NSAttributedString? {
         return try? NSAttributedString(data: self, options: [.documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue], documentAttributes: nil)
     }
@@ -318,16 +191,6 @@ extension Array {
     }
 }
 
-extension Array where Element: Equatable {
-    public func allIndices(of element: Element) -> [Int] {
-        return self.enumerated().filter {
-            return $0.element == element
-        }.map {
-            $0.offset
-        }
-    }
-}
-
 extension Array where Element == String {
     public func sortAlphabeticallyAscending() -> [String] {
         return self.sorted{ $0.localizedStandardCompare($1) == ComparisonResult.orderedAscending }
@@ -338,16 +201,6 @@ extension Array where Element == String {
 }
 
 extension UIView {
-    public func setGradientBackground(colorTop: UIColor, colorBottom: UIColor) {
-        let gradientLayer = CAGradientLayer()
-        gradientLayer.colors = [colorBottom.cgColor, colorTop.cgColor]
-        gradientLayer.startPoint = CGPoint(x: 0.5, y: 1.0)
-        gradientLayer.endPoint = CGPoint(x: 0.5, y: 0.0)
-        gradientLayer.locations = [0, 1]
-        gradientLayer.frame = bounds
-        layer.insertSublayer(gradientLayer, at: 0)
-    }
-    
     public var screenshot: UIImage? {
         UIGraphicsBeginImageContextWithOptions(layer.frame.size, false, 0)
         defer {
@@ -360,27 +213,6 @@ extension UIView {
 
 }
 
-
-extension UIImageView {
-    public func downloaded(from url: URL, contentMode mode: UIView.ContentMode = .scaleAspectFit) {
-        contentMode = mode
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            guard
-                let httpURLResponse = response as? HTTPURLResponse, httpURLResponse.statusCode == 200,
-                let mimeType = response?.mimeType, mimeType.hasPrefix("image"),
-                let data = data, error == nil,
-                let image = UIImage(data: data)
-                else { return }
-            DispatchQueue.main.async() {
-                self.image = image
-            }
-            }.resume()
-    }
-    public func downloaded(from link: String, contentMode mode: UIView.ContentMode = .scaleAspectFit) {
-        guard let url = URL(string: link) else { return }
-        downloaded(from: url, contentMode: mode)
-    }
-}
 
 extension UIAlertController {
     /*

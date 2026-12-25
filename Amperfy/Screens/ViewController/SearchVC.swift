@@ -77,11 +77,6 @@ class SearchVC: BasicTableViewController {
         }
     }
 
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        appDelegate.userStatistics.visited(.search)
-    }
-
     func convertCellViewToPlayContext(cell: UITableViewCell) -> PlayContext? {
         guard let indexPath = tableView.indexPath(for: cell), Self.sectionOrder[indexPath.section] == .Song else { return nil }
         let song = songFetchedResultsController.getWrappedEntity(at: IndexPath(row: indexPath.row, section: 0))

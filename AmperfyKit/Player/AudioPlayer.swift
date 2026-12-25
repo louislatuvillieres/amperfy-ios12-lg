@@ -20,15 +20,13 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
     private var playerStatus: PlayerStatusPersistent
     private var queueHandler: PlayQueueHandler
     private let backendAudioPlayer: BackendAudioPlayer
-    private let userStatistics: UserStatistics
     private var notifierList = [MusicPlayable]()
 
-    init(coreData: PlayerStatusPersistent, queueHandler: PlayQueueHandler, backendAudioPlayer: BackendAudioPlayer, userStatistics: UserStatistics) {
+    init(coreData: PlayerStatusPersistent, queueHandler: PlayQueueHandler, backendAudioPlayer: BackendAudioPlayer) {
         self.playerStatus = coreData
         self.queueHandler = queueHandler
         self.backendAudioPlayer = backendAudioPlayer
         self.backendAudioPlayer.isAutoCachePlayedItems = coreData.isAutoCachePlayedItems
-        self.userStatistics = userStatistics
         super.init()
         self.backendAudioPlayer.responder = self
     }
@@ -52,7 +50,6 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
     }
 
     private func insertIntoPlayer(playable: AbstractPlayable) {
-        userStatistics.playedItem(repeatMode: playerStatus.repeatMode, isShuffle: playerStatus.isShuffle)
         playable.countPlayed()
         backendAudioPlayer.requestToPlay(playable: playable)
     }
@@ -203,10 +200,6 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
         notifierList.append(notifier)
     }
     
-    func removeAllNotifier() {
-        notifierList.removeAll()
-    }
-
     func notifyItemStartedPlaying() {
         for notifier in notifierList {
             notifier.didStartPlaying()
@@ -223,12 +216,6 @@ class AudioPlayer: NSObject, BackendAudioPlayerNotifiable  {
     func notifyPlayerStopped() {
         for notifier in notifierList {
             notifier.didStopPlaying()
-        }
-    }
-    
-    func notifyArtworkChanged() {
-        for notifier in notifierList {
-            notifier.didArtworkChange()
         }
     }
     

@@ -8,7 +8,6 @@ class MusicFoldersVC: SingleFetchedResultsTableViewController<MusicFolderMO> {
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        appDelegate.userStatistics.visited(.musicFolders)
         
         fetchedResultsController = MusicFolderFetchedResultsController(managedObjectContext: appDelegate.persistentStorage.context, isGroupedInAlphabeticSections: false)
         singleFetchedResultsController = fetchedResultsController

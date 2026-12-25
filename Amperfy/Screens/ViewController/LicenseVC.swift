@@ -337,7 +337,6 @@ class LicenseVC: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         appDelegate = (UIApplication.shared.delegate as! AppDelegate)
-        appDelegate.userStatistics.visited(.license)
 
         updateView()
     }
