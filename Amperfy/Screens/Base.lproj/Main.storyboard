@@ -2353,26 +2353,6 @@
             </objects>
             <point key="canvasLocation" x="4707" y="-2760"/>
         </scene>
-        <!--Event Log-->
-        <scene sceneID="gSf-eF-8TY">
-            <objects>
-                <tableViewController title="Event Log" id="ymn-SS-kdp" userLabel="Event Log" customClass="EventLogVC" customModule="Amperfy" customModuleProvider="target" sceneMemberID="viewController">
-                    <tableView key="view" clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="YES" dataMode="prototypes" style="plain" separatorStyle="default" rowHeight="55" estimatedRowHeight="-1" sectionHeaderHeight="28" sectionFooterHeight="28" id="WWn-ea-eaF">
-                        <rect key="frame" x="0.0" y="0.0" width="414" height="896"/>
-                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
-                        <gestureRecognizers/>
-                        <connections>
-                            <outlet property="dataSource" destination="ymn-SS-kdp" id="PzB-68-Gn0"/>
-                            <outlet property="delegate" destination="ymn-SS-kdp" id="5P6-bn-lLn"/>
-                        </connections>
-                    </tableView>
-                    <navigationItem key="navigationItem" title="Event Log" id="Ln5-B6-gL5" userLabel="Event Log"/>
-                </tableViewController>
-                <placeholder placeholderIdentifier="IBFirstResponder" id="4n4-Lr-6IO" userLabel="First Responder" sceneMemberID="firstResponder"/>
-            </objects>
-            <point key="canvasLocation" x="2638" y="3190"/>
-        </scene>
         <!--MusicFolders-->
         <scene sceneID="Nu1-Pv-7Tn">
             <objects>

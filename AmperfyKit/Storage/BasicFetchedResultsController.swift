@@ -206,13 +206,6 @@ extension BasicFetchedResultsController where ResultType == PlaylistItemMO {
     }
 }
 
-extension BasicFetchedResultsController where ResultType == LogEntryMO {
-    public func getWrappedEntity(at indexPath: IndexPath) -> LogEntry {
-        let itemMO = fetchResultsController.object(at: indexPath) as! ResultType
-        return LogEntry(managedObject: itemMO)
-    }
-}
-
 extension BasicFetchedResultsController where ResultType == MusicFolderMO {
     public func getWrappedEntity(at indexPath: IndexPath) -> MusicFolder {
         let musicFolderMO = fetchResultsController.object(at: indexPath) as! ResultType

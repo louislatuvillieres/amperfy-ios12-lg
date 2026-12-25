@@ -1,7 +1,6 @@
 import Foundation
 import UIKit
 import CoreData
-import os.log
 
 public enum AmperfyLogStatusCode: Int {
     case downloadError = 1
@@ -20,7 +19,7 @@ public protocol AlertDisplayable {
 public class EventLogger {
     public var supressAlerts = false
     
-    private let log = OSLog(subsystem: "Amperfy", category: "EventLogger")
+    private static let keptTimeInterval: TimeInterval = 60 * 60 * 24
     public var alertDisplayer: AlertDisplayable?
     private let persistentContainer: NSPersistentContainer
     
@@ -29,56 +28,34 @@ public class EventLogger {
     }
     
     public func info(topic: String, statusCode: AmperfyLogStatusCode, message: String, displayPopup: Bool) {
-        report(topic: topic, statusCode: statusCode, message: message, logType: .info, displayPopup: displayPopup)
+        report(topic: topic, statusCode: statusCode.rawValue, message: message, alertMessage: message, logType: .info, displayPopup: displayPopup)
     }
     
     public func error(topic: String, statusCode: AmperfyLogStatusCode, message: String, displayPopup: Bool) {
-        report(topic: topic, statusCode: statusCode, message: message, logType: .error, displayPopup: displayPopup)
-    }
-    
-    private func report(topic: String, statusCode: AmperfyLogStatusCode, message: String, logType: LogEntryType, displayPopup: Bool) {
-        persistentContainer.performBackgroundTask { context in
-            let library = LibraryStorage(context: context)
-            let logEntry = library.createLogEntry()
-            logEntry.type = logType
-            logEntry.statusCode = statusCode.rawValue
-            logEntry.message = message
-            library.saveContext()
-            
-            let logEntries = library.getLogEntries()
-            let sameStatusCodeEntries = logEntries.lazy.filter{ $0.statusCode == statusCode.rawValue && $0.type == logType && $0.suppressionTimeInterval > 0 }
-            if let sameEntry = sameStatusCodeEntries.first, sameEntry.creationDate.compare(Date() - Double(sameEntry.suppressionTimeInterval)) == .orderedDescending {
-                return
-            }
-            if displayPopup {
-                self.displayAlert(topic: topic, message: message, logEntry: logEntry)
-            }
-        }
+        report(topic: topic, statusCode: statusCode.rawValue, message: message, alertMessage: message, logType: .error, displayPopup: displayPopup)
     }
     
     public func report(error: ResponseError, displayPopup: Bool) {
+        report(topic: "API Error", statusCode: error.statusCode, message: error.message, alertMessage: "Status code: \(error.statusCode)\n\(error.message)", logType: .apiError, displayPopup: displayPopup)
+    }
+    
+    private func report(topic: String, statusCode: Int, message: String, alertMessage: String, logType: LogEntryType, displayPopup: Bool) {
         persistentContainer.performBackgroundTask { context in
             let library = LibraryStorage(context: context)
+            // Entries only serve to silence repeated messages, for one day at most
+            library.deleteLogEntries(olderThan: Date() - Self.keptTimeInterval)
             let logEntry = library.createLogEntry()
-            logEntry.type = .apiError
-            logEntry.statusCode = error.statusCode
-            logEntry.message = error.message
+            logEntry.type = logType
+            logEntry.statusCode = statusCode
+            logEntry.message = message
             library.saveContext()
             
-            var alertMessage = ""
-            alertMessage += "Status code: \(error.statusCode)"
-            alertMessage += "\n\(error.message)"
-            alertMessage += "\n"
-            alertMessage += "\nYou can find the event log at:"
-            alertMessage += "\nSettings -> Support -> Event Log"
-            
-            let logEntries = library.getLogEntries()
-            let sameStatusCodeEntries = logEntries.lazy.filter{ $0.statusCode == error.statusCode && $0.type == .apiError && $0.suppressionTimeInterval > 0 }
-            if let sameEntry = sameStatusCodeEntries.first, sameEntry.creationDate.compare(Date() - Double(sameEntry.suppressionTimeInterval)) == .orderedDescending {
+            if let suppressedEntry = library.getSuppressedLogEntry(statusCode: statusCode, type: logType),
+               suppressedEntry.creationDate > Date() - Double(suppressedEntry.suppressionTimeInterval) {
                 return
             }
             if displayPopup {
-                self.displayAlert(topic: "API Error", message: alertMessage, logEntry: logEntry)
+                self.displayAlert(topic: topic, message: alertMessage, logEntry: logEntry)
             }
         }
     }

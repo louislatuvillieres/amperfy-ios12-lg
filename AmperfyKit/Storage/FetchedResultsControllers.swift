@@ -541,15 +541,6 @@ public class PlaylistSelectorFetchedResultsController: CachedFetchedResultsContr
 
 }
 
-public class ErrorLogFetchedResultsController: BasicFetchedResultsController<LogEntryMO> {
-
-    public init(managedObjectContext context: NSManagedObjectContext, isGroupedInAlphabeticSections: Bool) {
-        let fetchRequest = LogEntryMO.creationDateSortedFetchRequest
-        super.init(managedObjectContext: context, fetchRequest: fetchRequest, isGroupedInAlphabeticSections: isGroupedInAlphabeticSections)
-    }
-
-}
-
 public class MusicFolderFetchedResultsController: CachedFetchedResultsController<MusicFolderMO> {
     
     public init(managedObjectContext context: NSManagedObjectContext, isGroupedInAlphabeticSections: Bool) {

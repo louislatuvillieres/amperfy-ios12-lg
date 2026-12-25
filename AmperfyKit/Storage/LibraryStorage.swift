@@ -330,6 +330,24 @@ public class LibraryStorage: PlayableFileCachable {
         delete(directory.managedObject)
     }
     
+    /// Newest entry of this kind the user asked to silence
+    func getSuppressedLogEntry(statusCode: Int, type: LogEntryType) -> LogEntry? {
+        let fetchRequest = LogEntryMO.creationDateSortedFetchRequest
+        fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate(format: "%K == %i", #keyPath(LogEntryMO.statusCode), statusCode),
+            NSPredicate(format: "%K == %i", #keyPath(LogEntryMO.type), Int(type.rawValue)),
+            NSPredicate(format: "%K > 0", #keyPath(LogEntryMO.suppressionTimeInterval))
+        ])
+        fetchRequest.fetchLimit = 1
+        return (try? context.fetch(fetchRequest))?.first.map { LogEntry(managedObject: $0) }
+    }
+    
+    func deleteLogEntries(olderThan date: Date) {
+        let fetchRequest: NSFetchRequest<LogEntryMO> = LogEntryMO.fetchRequest()
+        fetchRequest.predicate = NSPredicate(format: "%K < %@", #keyPath(LogEntryMO.creationDate), date as NSDate)
+        (try? context.fetch(fetchRequest))?.forEach { context.delete($0) }
+    }
+    
     func createLogEntry() -> LogEntry {
         let logEntryMO = LogEntryMO(context: context)
         logEntryMO.creationDate = Date()
@@ -724,13 +742,6 @@ public class LibraryStorage: PlayableFileCachable {
         let foundPlaylists = try? context.fetch(fetchRequest)
         let playlists = foundPlaylists?.compactMap{ Playlist(library: self, managedObject: $0) }
         return playlists ?? [Playlist]()
-    }
-    
-    public func getLogEntries() -> [LogEntry] {
-        let fetchRequest: NSFetchRequest<LogEntryMO> = LogEntryMO.creationDateSortedFetchRequest
-        let foundEntries = try? context.fetch(fetchRequest)
-        let entries = foundEntries?.compactMap{ LogEntry(managedObject: $0) }
-        return entries ?? [LogEntry]()
     }
     
     func getPlayerData() -> PlayerData {

@@ -116,6 +116,23 @@ class HelperTest: XCTestCase {
         XCTAssertFalse(artwork.managedObject.isDeleted)
     }
     
+    func testLogKeepsOneDayAndFindsTheSilencedEntry() {
+        let old = library.createLogEntry()
+        old.creationDate = Date() - 60 * 60 * 48
+        let silenced = library.createLogEntry()
+        silenced.type = .apiError
+        silenced.statusCode = 70
+        silenced.message = ""
+        silenced.suppressionTimeInterval = 60 * 60 * 24
+        old.message = ""
+        library.saveContext()
+        library.deleteLogEntries(olderThan: Date() - 60 * 60 * 24)
+        library.saveContext()
+        XCTAssertEqual(try? cdHelper.persistentContainer.viewContext.count(for: LogEntryMO.fetchRequest()), 1)
+        XCTAssertNotNil(library.getSuppressedLogEntry(statusCode: 70, type: .apiError))
+        XCTAssertNil(library.getSuppressedLogEntry(statusCode: 70, type: .error))
+    }
+    
     func testSeeder() {
         XCTAssertEqual(library.getArtists().count, cdHelper.seeder.artists.count)
         XCTAssertEqual(library.getAlbums().count, cdHelper.seeder.albums.count)
