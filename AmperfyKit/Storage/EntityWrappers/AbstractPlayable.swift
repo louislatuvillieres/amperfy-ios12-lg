@@ -110,7 +110,7 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
         return originalContentType == "audio/x-flac" ? "audio/flac" : originalContentType
     }
     /// Formats iOS 12 decodes itself (FLAC since iOS 11): the server sends these as they are, anything else transcoded
-    private static let nativeContentTypes: Set<String> = [
+    static let nativeContentTypes: Set<String> = [
         "audio/mpeg", "audio/mp3", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac", "audio/x-aac",
         "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav", "audio/wave", "audio/aiff", "audio/x-aiff"
     ]

@@ -33,6 +33,8 @@ class DownloadManager: NSObject, DownloadManageable {
     /// Doubles with every attempt: 30 s, 1, 2 and 4 minutes
     private static let firstRetryDelay: TimeInterval = 30
     private static let maxPause: TimeInterval = 60
+    /// So many different songs in a row point to the server, even when it answers: its music disk may be missing
+    static let serverTroubleSongCount = 5
     /// The server converts these while it sends them: don't ask for hundreds at once
     private static let maxTranscodeCount = 50
     
@@ -50,9 +52,10 @@ class DownloadManager: NSObject, DownloadManageable {
     private var isStorageWarningShown = false
     private var isLoginWarningShown = false
     /// Lets an interrupted transfer go on where it stopped; the partial file itself is kept by iOS
-    private var resumeData = [NSManagedObjectID: Data]()
+    var resumeData = [NSManagedObjectID: Data]()
     private var taskIdentifiers = [NSManagedObjectID: Int]()
     private var failedAttempts = [NSManagedObjectID: Int]()
+    private var failedSinceLastSuccess = Set<NSManagedObjectID>()
     /// Failed transfers, until the server says whether it is the song or the server itself
     private var suspects = [NSManagedObjectID: DownloadError]()
     /// Failed downloads wait here while the others go on
@@ -133,10 +136,6 @@ class DownloadManager: NSObject, DownloadManageable {
         }
     }
     
-    func removeFinishedDownload(for object: Downloadable) {
-        removeFinishedDownload(for: [object])
-    }
-    
     func removeFinishedDownload(for objects: [Downloadable]) {
         let objectIDs = objects.map { $0.objectID }
         perform { self.requestManager.removeFinishedDownloads(objectIDs: objectIDs) }
@@ -150,6 +149,7 @@ class DownloadManager: NSObject, DownloadManageable {
         perform {
             self.requestManager.resetFailedDownloads()
             self.failedAttempts.removeAll()
+            self.failedSinceLastSuccess.removeAll()
             self.retryDates.removeAll()
             self.pausedUntil = .distantPast
             self.startNextDownloads()
@@ -267,12 +267,14 @@ class DownloadManager: NSObject, DownloadManageable {
             return
         }
         let library = LibraryStorage(context: context)
-        var freeSlots = transferLimit - requestManager.activeDownloadCount
-        while freeSlots > 0, let download = nextDueDownload() {
-            let isTranscode = (download.element as? AbstractPlayable)?.isOriginalFilePlayable == false
-            if isTranscode, transferLimit - freeSlots >= Self.maxTranscodeCount { return }
+        let activePlayables = requestManager.activeDownloads.map { $0.element as? AbstractPlayable }
+        var freeSlots = transferLimit - activePlayables.count
+        var transcodeCount = activePlayables.filter { $0?.isOriginalFilePlayable == false }.count
+        var reservedBytes = activePlayables.reduce(Int64(0)) { $0 + Int64($1?.expectedDownloadSize ?? 0) }
+        while freeSlots > 0, let download = nextDueDownload(isTranscodeAllowed: transcodeCount < Self.maxTranscodeCount) {
+            let playable = download.element as? AbstractPlayable
             do {
-                let url = try downloadDelegate.prepareDownload(download: download, context: context)
+                let url = try downloadDelegate.prepareDownload(download: download, reservedBytes: reservedBytes, context: context)
                 let objectID = download.managedObject.objectID
                 let task: URLSessionDownloadTask
                 if let data = resumeData.removeValue(forKey: objectID) {
@@ -281,9 +283,8 @@ class DownloadManager: NSObject, DownloadManageable {
                     task = urlSession.downloadTask(with: url)
                 }
                 task.taskDescription = DownloadRequestManager.identifier(of: download)
-                if let playable = download.element as? AbstractPlayable, playable.expectedDownloadSize > 0 {
-                    task.countOfBytesClientExpectsToReceive = Int64(playable.expectedDownloadSize)
-                }
+                let expectedBytes = Int64(playable?.expectedDownloadSize ?? 0)
+                if expectedBytes > 0 { task.countOfBytesClientExpectsToReceive = expectedBytes }
                 download.isDownloading = true
                 guard library.saveContext() else {
                     task.cancel()
@@ -293,6 +294,8 @@ class DownloadManager: NSObject, DownloadManageable {
                 taskIdentifiers[objectID] = task.taskIdentifier
                 task.resume()
                 freeSlots -= 1
+                reservedBytes += expectedBytes
+                if playable?.isOriginalFilePlayable == false { transcodeCount += 1 }
                 isStorageWarningShown = false
                 updateActivity { $0.state = .running }
             } catch DownloadError.alreadyDownloaded {
@@ -303,6 +306,8 @@ class DownloadManager: NSObject, DownloadManageable {
                 updateActivity { $0.state = .noConnection }
                 return // the network monitor goes on
             } catch DownloadError.notEnoughStorage {
+                // Maybe only the running transfers need the space: look again when one of them ends
+                guard requestManager.activeDownloadCount == 0 else { return }
                 updateActivity { $0.state = .storageFull }
                 warnAboutStorage()
                 return // goes on with the next start, added download or change to the foreground
@@ -318,9 +323,9 @@ class DownloadManager: NSObject, DownloadManageable {
         reportFailuresAtTheEnd()
     }
     
-    func nextDueDownload() -> Download? {
+    func nextDueDownload(isTranscodeAllowed: Bool = true) -> Download? {
         let now = Date()
-        return requestManager.nextDownload(excluding: Set(retryDates.filter { $0.value > now }.keys))
+        return requestManager.nextDownload(excluding: Set(retryDates.filter { $0.value > now }.keys), isTranscodeAllowed: isTranscodeAllowed)
     }
     
     /// One message for the whole queue, not one per song
@@ -369,10 +374,14 @@ class DownloadManager: NSObject, DownloadManageable {
     
     private func countFailedAttempt(of objectID: NSManagedObjectID, error: DownloadError) {
         guard let download = requestManager.download(withObjectID: objectID), download.isWaiting else { return }
-        let attempts = (failedAttempts[objectID] ?? 0) + 1
-        guard attempts < Self.maxAttempts else {
-            fail(download: download, error: error)
-            return
+        failedSinceLastSuccess.insert(objectID)
+        var attempts = (failedAttempts[objectID] ?? 0) + 1
+        if attempts >= Self.maxAttempts {
+            guard failedSinceLastSuccess.count >= Self.serverTroubleSongCount else {
+                fail(download: download, error: error)
+                return
+            }
+            attempts = Self.maxAttempts - 1
         }
         failedAttempts[objectID] = attempts
         let delay = Self.firstRetryDelay * pow(2, Double(attempts - 1))
@@ -414,6 +423,7 @@ class DownloadManager: NSObject, DownloadManageable {
             return false
         }
         os_log("Fetching %s SUCCESS", log: log, type: .info, download.title)
+        failedSinceLastSuccess.removeAll()
         forgetTransfer(of: download.managedObject.objectID)
         return true
     }
@@ -458,6 +468,7 @@ class DownloadManager: NSObject, DownloadManageable {
     
     private func forgetTransfer(of objectID: NSManagedObjectID) {
         failedAttempts[objectID] = nil
+        failedSinceLastSuccess.remove(objectID)
         suspects[objectID] = nil
         retryDates[objectID] = nil
         resumeData[objectID] = nil
@@ -466,6 +477,7 @@ class DownloadManager: NSObject, DownloadManageable {
     
     private func forgetAllTransfers() {
         failedAttempts.removeAll()
+        failedSinceLastSuccess.removeAll()
         suspects.removeAll()
         retryDates.removeAll()
         resumeData.removeAll()

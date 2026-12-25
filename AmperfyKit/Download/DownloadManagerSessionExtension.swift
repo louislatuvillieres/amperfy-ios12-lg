@@ -41,6 +41,7 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
             guard let download = self.unfinishedDownload(of: task), !self.isOutdated(task: task, of: download) else { return }
             if (error.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int) == NSURLErrorCancelledReasonUserForceQuitApplication {
                 // Nothing went wrong: the user closed the app
+                self.resumeData[download.managedObject.objectID] = resumeData
                 download.reset()
                 LibraryStorage(context: self.requestManager.context).saveContext()
             } else {

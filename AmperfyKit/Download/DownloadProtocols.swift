@@ -26,7 +26,6 @@ public protocol DownloadManageable {
     /// Something on screen or about to be played: goes ahead of the bulk downloads
     func download(object: Downloadable)
     func download(objects: [Downloadable])
-    func removeFinishedDownload(for object: Downloadable)
     func removeFinishedDownload(for objects: [Downloadable])
     func clearFinishedDownloads()
     func resetFailedDownloads()
@@ -46,8 +45,9 @@ public protocol DownloadManagerDelegate {
     var parallelDownloadsCount: Int { get }
     /// The one call that may wait for the server, so it never comes from the context's queue
     func connectToServer() -> ServerAnswer
+    /// reservedBytes: what the running transfers will still store.
     /// .noConnectivity and .notEnoughStorage pause the whole queue, any other error fails this download only
-    func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL
+    func prepareDownload(download: Download, reservedBytes: Int64, context: NSManagedObjectContext) throws -> URL
     func validateDownloadedFile(at fileURL: URL) -> ResponseError?
     /// The file is deleted by the system afterwards: move it or read it
     func completedDownload(download: Download, fileURL: URL, context: NSManagedObjectContext) throws

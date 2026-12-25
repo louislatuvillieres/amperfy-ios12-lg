@@ -28,7 +28,7 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
         return backendApi.connect()
     }
 
-    func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
+    func prepareDownload(download: Download, reservedBytes: Int64, context: NSManagedObjectContext) throws -> URL {
         guard let playable = download.element as? AbstractPlayable else {
             throw DownloadError.fetchFailed
         }
@@ -36,7 +36,8 @@ class PlayableDownloadDelegate: DownloadManagerDelegate {
             throw DownloadError.alreadyDownloaded 
         }
         // Keep room for the database and the system
-        if let freeBytes = UIDevice.availableDiskCapacityInByte, freeBytes < Self.minFreeStorageInByte {
+        let neededBytes = Self.minFreeStorageInByte + reservedBytes + Int64(playable.expectedDownloadSize)
+        if let freeBytes = UIDevice.availableDiskCapacityInByte, freeBytes < neededBytes {
             throw DownloadError.notEnoughStorage
         }
         guard Reachability.isConnectedToNetwork() else {

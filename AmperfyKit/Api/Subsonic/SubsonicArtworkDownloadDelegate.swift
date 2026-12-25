@@ -23,7 +23,7 @@ class SubsonicArtworkDownloadDelegate: DownloadManagerDelegate {
         return subsonicServerApi.connect()
     }
 
-    func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
+    func prepareDownload(download: Download, reservedBytes: Int64, context: NSManagedObjectContext) throws -> URL {
         guard let artwork = download.element as? Artwork else { throw DownloadError.fetchFailed }
         guard Reachability.isConnectedToNetwork() else { throw DownloadError.noConnectivity }
         guard let url = subsonicServerApi.generateUrl(forArtwork: artwork) else { throw DownloadError.urlInvalid }

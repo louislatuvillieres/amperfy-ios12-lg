@@ -15,7 +15,7 @@ private class DownloadDelegateStub: DownloadManagerDelegate {
         onConnect?()
         return serverAnswer
     }
-    func prepareDownload(download: Download, context: NSManagedObjectContext) throws -> URL {
+    func prepareDownload(download: Download, reservedBytes: Int64, context: NSManagedObjectContext) throws -> URL {
         onPrepare?()
         throw prepareError ?? DownloadError.urlInvalid
     }
@@ -212,6 +212,50 @@ class DownloadTest: XCTestCase {
             }
             XCTAssertEqual(manager.activity.state, .loginRefused)
             XCTAssertNotNil(manager.nextDueDownload())
+        }
+    }
+    
+    func testManyFailingSongsAreAServerProblem() {
+        let manager = createManager()
+        queue.context.performAndWait {
+            let count = DownloadManager.serverTroubleSongCount
+            let failingSongs = (0..<count).map { _ in library.createSong() }
+            library.saveContext()
+            queue.add(objectIDs: failingSongs.map { $0.objectID }, isUrgent: false)
+            for _ in 1...DownloadManager.maxAttempts * 2 {
+                let downloads = (0..<count).compactMap { _ in startNext() }
+                XCTAssertEqual(downloads.count, count, "No song is given up")
+                downloads.forEach { manager.handleFailure(of: $0, error: .httpStatus(404)) }
+                manager.handle(.reached)
+            }
+            // The server sends music again: what still fails is about the song
+            guard let stored = startNext(), let missing = startNext() else { XCTFail(); return }
+            XCTAssertTrue(manager.finish(download: stored, fileURL: URL(fileURLWithPath: "/dev/null")))
+            manager.handleFailure(of: missing, error: .httpStatus(404))
+            manager.handle(.reached)
+            XCTAssertEqual(missing.error, .httpStatus(404))
+        }
+    }
+    
+    func testSongsToConvertLetTheOthersPass() {
+        songs[0].contentType = "audio/ogg"
+        songs[1].contentType = "audio/flac"
+        library.saveContext()
+        queue.context.performAndWait {
+            queue.add(objectIDs: songs[0...1].map { $0.objectID }, isUrgent: false)
+            XCTAssertEqual(queue.nextDownload()?.element?.objectID, songs[0].objectID)
+            XCTAssertEqual(queue.nextDownload(isTranscodeAllowed: false)?.element?.objectID, songs[1].objectID)
+        }
+    }
+    
+    func testRunningTransfersReserveTheirSpace() {
+        let playableDelegate = PlayableDownloadDelegate(backendApi: MOCK_BackendApi(), artworkExtractor: EmbeddedArtworkExtractor())
+        queue.context.performAndWait {
+            add(songs[0])
+            guard let download = queue.nextDownload() else { XCTFail(); return }
+            XCTAssertThrowsError(try playableDelegate.prepareDownload(download: download, reservedBytes: Int64.max / 2, context: queue.context)) {
+                XCTAssertEqual($0 as? DownloadError, .notEnoughStorage)
+            }
         }
     }
     

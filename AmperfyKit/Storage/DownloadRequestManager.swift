@@ -86,18 +86,26 @@ class DownloadRequestManager {
         unfinishedPredicate,
         NSPredicate(format: "%K == nil", #keyPath(DownloadMO.startDate))
     ])
+    private static let originalFilePredicate = NSPredicate(format: "%K IN %@", #keyPath(DownloadMO.playable.contentType), AbstractPlayable.nativeContentTypes as NSSet)
     private static let activePredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
         unfinishedPredicate,
         NSPredicate(format: "%K != nil", #keyPath(DownloadMO.startDate))
     ])
+    
+    var activeDownloads: [Download] {
+        let fetchRequest = request(Self.activePredicate)
+        fetchRequest.relationshipKeyPathsForPrefetching = [#keyPath(DownloadMO.playable)]
+        return ((try? context.fetch(fetchRequest)) ?? []).map { Download(managedObject: $0) }
+    }
     
     var activeDownloadCount: Int {
         return (try? context.count(for: request(Self.activePredicate))) ?? 0
     }
     
     /// Save a started download before asking for the next one: the fetch limit applies to the stored state
-    func nextDownload(excluding excludedIDs: Set<NSManagedObjectID> = []) -> Download? {
-        return fetch(Self.waitingPredicate, limit: excludedIDs.count + 1).first { !excludedIDs.contains($0.managedObject.objectID) }
+    func nextDownload(excluding excludedIDs: Set<NSManagedObjectID> = [], isTranscodeAllowed: Bool = true) -> Download? {
+        let predicate = isTranscodeAllowed ? Self.waitingPredicate : NSCompoundPredicate(andPredicateWithSubpredicates: [Self.waitingPredicate, Self.originalFilePredicate])
+        return fetch(predicate, limit: excludedIDs.count + 1).first { !excludedIDs.contains($0.managedObject.objectID) }
     }
     
     /// The identifier a transfer carries as its taskDescription: it survives a relaunch of the app
