@@ -309,38 +309,14 @@ class SubsonicServerApi {
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
     }
 
-    func requestSearchArtists(parserDelegate: SsXmlParser, searchText: String) {
+    func requestSearch(parserDelegate: SsXmlParser, searchText: String, artistCount: Int = 0, albumCount: Int = 0, songCount: Int = 0) {
         guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "search3") else { return }
         urlComp.addQueryItem(name: "query", value: searchText)
-        urlComp.addQueryItem(name: "artistCount", value: 40)
+        urlComp.addQueryItem(name: "artistCount", value: artistCount)
         urlComp.addQueryItem(name: "artistOffset", value: 0)
-        urlComp.addQueryItem(name: "albumCount", value: 0)
+        urlComp.addQueryItem(name: "albumCount", value: albumCount)
         urlComp.addQueryItem(name: "albumOffset", value: 0)
-        urlComp.addQueryItem(name: "songCount", value: 0)
-        urlComp.addQueryItem(name: "songOffset", value: 0)
-        request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
-    }
-    
-    func requestSearchAlbums(parserDelegate: SsXmlParser, searchText: String) {
-        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "search3") else { return }
-        urlComp.addQueryItem(name: "query", value: searchText)
-        urlComp.addQueryItem(name: "artistCount", value: 0)
-        urlComp.addQueryItem(name: "artistOffset", value: 0)
-        urlComp.addQueryItem(name: "albumCount", value: 40)
-        urlComp.addQueryItem(name: "albumOffset", value: 0)
-        urlComp.addQueryItem(name: "songCount", value: 0)
-        urlComp.addQueryItem(name: "songOffset", value: 0)
-        request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
-    }
-
-    func requestSearchSongs(parserDelegate: SsXmlParser, searchText: String) {
-        guard var urlComp = createAuthenticatedApiUrlComponent(forAction: "search3") else { return }
-        urlComp.addQueryItem(name: "query", value: searchText)
-        urlComp.addQueryItem(name: "artistCount", value: 0)
-        urlComp.addQueryItem(name: "artistOffset", value: 0)
-        urlComp.addQueryItem(name: "albumCount", value: 0)
-        urlComp.addQueryItem(name: "albumOffset", value: 0)
-        urlComp.addQueryItem(name: "songCount", value: 40)
+        urlComp.addQueryItem(name: "songCount", value: songCount)
         urlComp.addQueryItem(name: "songOffset", value: 0)
         request(fromUrlComponent: urlComp, viaXmlParser: parserDelegate)
     }

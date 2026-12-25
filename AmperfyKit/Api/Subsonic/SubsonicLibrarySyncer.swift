@@ -446,11 +446,13 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         subsonicServerApi.requestSetFavorite(parserDelegate: parser, artistId: artist.id, isFavorite: isFavorite)
     }
     
+    private static let searchResultCount = 40
+    
     func searchArtists(searchText: String, library: LibraryStorage) {
         guard isSyncAllowed, let syncWave = library.getLatestSyncWave(), searchText.count > 0 else { return }
         os_log("Search artists via API: \"%s\"", log: log, type: .info, searchText)
         let parser = SsArtistParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
-        subsonicServerApi.requestSearchArtists(parserDelegate: parser, searchText: searchText)
+        subsonicServerApi.requestSearch(parserDelegate: parser, searchText: searchText, artistCount: Self.searchResultCount)
         library.saveContext()
     }
     
@@ -458,7 +460,7 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         guard isSyncAllowed, let syncWave = library.getLatestSyncWave(), searchText.count > 0 else { return }
         os_log("Search albums via API: \"%s\"", log: log, type: .info, searchText)
         let parser = SsAlbumParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
-        subsonicServerApi.requestSearchAlbums(parserDelegate: parser, searchText: searchText)
+        subsonicServerApi.requestSearch(parserDelegate: parser, searchText: searchText, albumCount: Self.searchResultCount)
         library.saveContext()
     }
     
@@ -466,7 +468,7 @@ class SubsonicLibrarySyncer: LibrarySyncer {
         guard isSyncAllowed, let syncWave = library.getLatestSyncWave(), searchText.count > 0 else { return }
         os_log("Search songs via API: \"%s\"", log: log, type: .info, searchText)
         let parser = SsSongParserDelegate(library: library, syncWave: syncWave, subsonicUrlCreator: subsonicServerApi)
-        subsonicServerApi.requestSearchSongs(parserDelegate: parser, searchText: searchText)
+        subsonicServerApi.requestSearch(parserDelegate: parser, searchText: searchText, songCount: Self.searchResultCount)
         library.saveContext()
     }
     
