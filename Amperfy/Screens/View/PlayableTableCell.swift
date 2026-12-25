@@ -42,7 +42,7 @@ class PlayableTableCell: BasicTableCell {
         guard let playable = playable else { return }
         titleLabel.attributedText = NSMutableAttributedString(string: playable.title, attributes: [NSAttributedString.Key.font: UIFont.systemFont(ofSize: 17)])
         
-        artistLabel.text = playable.creatorName
+        artistLabel.text = download?.error?.description ?? playable.creatorName
         entityImage.display(container: playable)
         
         if playerIndexCb != nil {
